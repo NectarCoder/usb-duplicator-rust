@@ -870,6 +870,7 @@ impl Controls {
 
         self.method_choice[0].select(true);
         self.method_choice[1].select(false);
+        self.update_method();
 
         self.lists.reset()?;
         self.manual.reset()?;
