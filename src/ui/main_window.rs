@@ -379,7 +379,10 @@ impl MainWindow {
         self.on_click(&c.lists.select, |c| c.lists.select());
         self.on_click(&c.lists.remove, |c| c.lists.remove());
         self.on_click(&c.lists.reset, |c| c.lists.reset());
-        self.on_click(&c.manual.process, |c| c.process_manual_input());
+        self.on_click(&c.manual.process, |c| {
+            c.process_manual_input()?;
+            Ok(())
+        });
         self.on_click(&c.manual.reset, |c| c.manual.reset());
 
         let main = self.clone();
@@ -800,11 +803,12 @@ impl Controls {
         Ok(same)
     }
 
-    fn process_manual_input(&self) -> AnyResult<()> {
+    /// Reads the manually entered letters. Returns `false` if they include the source drive.
+    fn process_manual_input(&self) -> AnyResult<bool> {
         let drives = drives::parse_manual_input(&self.manual.input.text()?);
         *self.state.drives.borrow_mut() = drives.clone();
         if self.reject_same_drive()? {
-            return Ok(());
+            return Ok(false);
         }
         self.manual
             .accepted
@@ -812,7 +816,7 @@ impl Controls {
         self.manual
             .warning
             .set_text(drives::manual_c_drive_warning(&drives))?;
-        Ok(())
+        Ok(true)
     }
 
     /// Generates the script and shows it in the preview.
@@ -828,7 +832,11 @@ impl Controls {
         }
 
         match self.pane_choice.selected_index() {
-            Some(2) => self.process_manual_input()?,
+            Some(2) => {
+                if !self.process_manual_input()? {
+                    return Ok(());
+                }
+            }
             pane => {
                 *self.state.drives.borrow_mut() = if pane == Some(1) {
                     self.lists.chosen()?
