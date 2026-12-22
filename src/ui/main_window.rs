@@ -15,7 +15,7 @@ use winsafe::{
 use super::{
     dialogs, file_dialogs,
     layout::{Bounds, Layout, TextBox},
-    menu, theme, tooltips,
+    menu, text, theme, tooltips,
 };
 use crate::{
     drives, files, messages,
@@ -503,7 +503,7 @@ fn draw_red_caption(check_box: &gui::CheckBox, p: &winsafe::NMCUSTOMDRAW) -> Any
     p.hdc.SetBkMode(co::BKMODE::TRANSPARENT)?;
     p.hdc.SetTextColor(theme::RED)?;
     p.hdc.DrawText(
-        &check_box.hwnd().GetWindowText()?,
+        &text::read(check_box.hwnd())?,
         &mut bounds,
         co::DT::SINGLELINE | co::DT::VCENTER | co::DT::LEFT,
     )?;
@@ -792,7 +792,10 @@ impl Controls {
 
     /// Shows an error and returns `true` if the source is on one of the destination drives.
     fn reject_same_drive(&self) -> AnyResult<bool> {
-        let same = drives::source_is_destination(&self.source.text()?, &self.state.drives.borrow());
+        let same = drives::source_is_destination(
+            &text::read(self.source.hwnd())?,
+            &self.state.drives.borrow(),
+        );
         if same {
             self.message(
                 "Set Destination Drive Error",
@@ -805,7 +808,7 @@ impl Controls {
 
     /// Reads the manually entered letters. Returns `false` if they include the source drive.
     fn process_manual_input(&self) -> AnyResult<bool> {
-        let drives = drives::parse_manual_input(&self.manual.input.text()?);
+        let drives = drives::parse_manual_input(&text::read(self.manual.input.hwnd())?);
         *self.state.drives.borrow_mut() = drives.clone();
         if self.reject_same_drive()? {
             return Ok(false);
@@ -821,7 +824,7 @@ impl Controls {
 
     /// Generates the script and shows it in the preview.
     fn apply(&self) -> AnyResult<()> {
-        let source = self.source.text()?;
+        let source = text::read(self.source.hwnd())?;
         if source.is_empty() {
             self.message(
                 "Source Path Empty",
@@ -884,14 +887,14 @@ impl Controls {
         let batch_file = if self.use_batch_number.is_checked() {
             Some(format!(
                 "{}\\{}",
-                self.source.text()?,
-                self.batch_name.text()?
+                text::read(self.source.hwnd())?,
+                text::read(self.batch_name.hwnd())?
             ))
         } else {
             None
         };
         Ok(script::with_batch_number(
-            &self.preview.text()?,
+            &text::read(self.preview.hwnd())?,
             batch_file.as_deref(),
         ))
     }
@@ -903,7 +906,7 @@ impl Controls {
             &self.check_boxes.warning,
             &self.lists.warning,
         ] {
-            if !warning.text()?.is_empty() {
+            if !text::read(warning.hwnd())?.is_empty() {
                 return Ok(true);
             }
         }

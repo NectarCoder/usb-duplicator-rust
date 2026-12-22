@@ -6,6 +6,7 @@ mod images;
 mod layout;
 mod main_window;
 mod menu;
+mod text;
 mod theme;
 mod tooltips;
 
