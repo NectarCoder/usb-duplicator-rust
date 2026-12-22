@@ -32,7 +32,7 @@ pub fn pick_save_path(owner: &HWND) -> AnyResult<Option<String>> {
         co::CLSCTX::INPROC_SERVER,
     )?;
     dialog.SetTitle("Save as...")?;
-    dialog.SetOptions((dialog.GetOptions()? | common_options()) & !co::FOS::OVERWRITEPROMPT)?;
+    dialog.SetOptions(dialog.GetOptions()? | common_options() | co::FOS::OVERWRITEPROMPT)?;
     dialog.SetFileTypes(&[("Batch File", "*.bat"), ("Text File", "*.txt")])?;
     dialog.SetDefaultExtension("")?; // makes the dialog add the extension of the chosen file type
     dialog.SetFileName("Duplication File.bat")?;
