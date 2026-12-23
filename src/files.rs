@@ -12,7 +12,7 @@ use std::{
 use winsafe::GetLocalTime;
 
 /// Name of the app's folder in `%LOCALAPPDATA%`.
-const DATA_DIR: &str = "USB Media Auto Duplicator";
+const DATA_DIR: &str = "USB Duplicator";
 
 /// Folder and name of the script used by "Run Instantly in Command Prompt".
 const RUN_DIR: &str = "batchRuns";

@@ -32,7 +32,7 @@ pub fn show_about(parent: &gui::WindowMain) -> AnyResult<()> {
     ok_button(&window, &layout, (180, 305, 75, 25));
 
     let logo = layout.styled_label("", (10, 10, 80, 80), co::SS::BITMAP);
-    let title = layout.label("USB Media Auto Duplicator", (96, 10, 344, 23));
+    let title = layout.label("USB Duplicator", (96, 10, 344, 23));
     let version = layout.label(
         concat!("Version ", env!("CARGO_PKG_VERSION")),
         (96, 39, 89, 25),

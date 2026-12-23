@@ -1,4 +1,4 @@
-//! USB Media Auto Duplicator: creates batch scripts that copy data to many USB drives.
+//! USB Duplicator: creates batch scripts that copy data to many USB drives.
 
 #![windows_subsystem = "windows"]
 
@@ -16,10 +16,6 @@ use winsafe::{HWND, co, prelude::*};
 fn main() {
     if let Err(error) = ui::run() {
         // Nothing sensible is left to do if even the error message cannot be shown.
-        let _ = HWND::NULL.MessageBox(
-            &error.to_string(),
-            "USB Media Auto Duplicator",
-            co::MB::ICONERROR,
-        );
+        let _ = HWND::NULL.MessageBox(&error.to_string(), "USB Duplicator", co::MB::ICONERROR);
     }
 }

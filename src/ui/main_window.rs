@@ -173,7 +173,7 @@ impl MainWindow {
 
         let menu_bar = menu::create()?;
         let window = gui::WindowMain::new(gui::WindowMainOpts {
-            title: concat!("USB Media Auto Duplicator v", env!("CARGO_PKG_VERSION")),
+            title: concat!("USB Duplicator v", env!("CARGO_PKG_VERSION")),
             class_icon: gui::Icon::Id(theme::APP_ICON_ID),
             style,
             menu: menu_bar.menu,
