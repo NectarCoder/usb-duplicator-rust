@@ -38,7 +38,7 @@ pub fn show_about(parent: &gui::WindowMain) -> AnyResult<()> {
         (96, 39, 89, 25),
     );
     let _copyright = layout.label(
-        "Copyright © SrivasTech.org, 2023. All Rights Reserved.",
+        "Copyright © Vimana Technologies, 2026. All Rights Reserved.",
         (96, 75, 284, 15),
     );
     let _text = layout.text_box(TextBox::ScrollingMessage, ABOUT_TEXT, (21, 123, 392, 157));

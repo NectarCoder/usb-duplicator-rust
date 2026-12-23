@@ -19,7 +19,7 @@ tempfile = "3.27.0"
 [package.metadata.winresource]
 ProductName = "USB Duplicator"
 FileDescription = "USB Duplicator"
-LegalCopyright = "Copyright © SrivasTech.org, 2023. All Rights Reserved."
+LegalCopyright = "Copyright © Vimana Technologies, 2026. All Rights Reserved."
 OriginalFilename = "usb-duplicator.exe"
 
 [lints.rust]
