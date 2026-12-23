@@ -20,7 +20,7 @@ Windows 10 or 11 (64-bit)
 
 Command Prompt windows stay open when the copying is done, so that you can read the results. With parallel duplication, each drive gets its own window in addition to the main one.
 
-**Run Instantly** saves the script as `batchRuns\latestrun.bat` in the folder that the application was started from. If the script cannot be started, details are saved in `error_logs` in the same folder.
+**Run Instantly** saves the script as `batchRuns\latestrun.bat` in `%LOCALAPPDATA%\USB Media Auto Duplicator`. If the script cannot be started, details are saved in `error_logs` in the same folder.
 
 ## Build
 

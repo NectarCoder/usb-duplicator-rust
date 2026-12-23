@@ -1,6 +1,7 @@
 //! Writing script files and running them in Command Prompt.
 
 use std::{
+    env,
     error::Error,
     fs, io,
     os::windows::process::CommandExt,
@@ -10,6 +11,9 @@ use std::{
 
 use winsafe::GetLocalTime;
 
+/// Name of the app's folder in `%LOCALAPPDATA%`.
+const DATA_DIR: &str = "USB Media Auto Duplicator";
+
 /// Folder and name of the script used by "Run Instantly in Command Prompt".
 const RUN_DIR: &str = "batchRuns";
 const RUN_FILE: &str = "latestrun.bat";
@@ -18,6 +22,14 @@ const ERROR_LOG_DIR: &str = "error_logs";
 
 /// Hides the console window of a new process, but not the windows that it opens itself.
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Returns the folder for the app's own files. Unlike the folder of the app or the current folder,
+/// it is always writable.
+pub fn data_dir() -> io::Result<PathBuf> {
+    let local = env::var_os("LOCALAPPDATA")
+        .ok_or_else(|| io::Error::other("the variable LOCALAPPDATA is not set"))?;
+    Ok(Path::new(&local).join(DATA_DIR))
+}
 
 /// Writes `script` as UTF-8, replacing any existing file.
 pub fn export(path: &Path, script: &str) -> io::Result<()> {
@@ -83,6 +95,12 @@ mod tests {
         assert_eq!(fs::read(&path).unwrap(), "ECHO Übung\n".as_bytes());
         export(&path, "X").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"X");
+    }
+
+    #[test]
+    fn data_dir_is_a_full_path() {
+        let dir = data_dir().unwrap();
+        assert!(dir.is_absolute() && dir.ends_with(DATA_DIR));
     }
 
     #[test]

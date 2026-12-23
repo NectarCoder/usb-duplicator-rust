@@ -1,6 +1,6 @@
 //! The main window and everything its controls do.
 
-use std::{cell::RefCell, env, path::Path, rc::Rc};
+use std::{cell::RefCell, path::Path, rc::Rc};
 
 use winsafe::{
     AnyResult, HBITMAP, HBRUSH, HFONT, HMONITOR, POINT, RECT, SysResult, co,
@@ -949,14 +949,16 @@ impl Controls {
         {
             return Ok(());
         }
-        let base = env::current_dir()?;
+        let base = files::data_dir()?;
         if let Err(error) = files::run(&base, &output.script) {
-            // The message below is still useful if the log cannot be written.
-            let _ = files::log_error(&base, &error);
-            self.message(
+            // The error is still worth showing if the log cannot be written.
+            let log = match files::log_error(&base, &error) {
+                Ok(path) => format!("\n\nDetails were saved in {}", path.display()),
+                Err(_) => String::new(),
+            };
+            self.error(
                 "An error occured",
-                messages::RUN_ERROR,
-                co::MB::OK | co::MB::ICONWARNING,
+                &format!("{}\n\n{error}{log}", messages::RUN_ERROR),
             )?;
         }
         Ok(())

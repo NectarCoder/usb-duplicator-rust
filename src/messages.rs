@@ -19,7 +19,7 @@ pub const C_DRIVE_RUN_WARNING: &str = "WARNING!: Drive letter verifier has detec
 pub const RUN_WARNING: &str = "WARNING: You are about to run the commands from the the Preview Output pane directly in Command Prompt. It is recommended that you use the [Save to Output File] option and run seperately. Verify all your commands before running.\n\nIf the commands generated contain anything dangerous you will be warned if you continue. Click [OK] to continue or [Cancel] to cancel:";
 
 /// The script could not be started.
-pub const RUN_ERROR: &str = "ERROR: An unknown exception occured when attempting to run batch process in command prompt. Please check the error log in the error_logs folder.";
+pub const RUN_ERROR: &str = "ERROR: The script could not be started in Command Prompt.";
 
 /// No source path was entered.
 pub const SOURCE_EMPTY_ERROR: &str =
