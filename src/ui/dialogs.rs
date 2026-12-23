@@ -5,11 +5,11 @@ use winsafe::{AnyResult, co, gui, msg, prelude::*};
 use super::{
     images,
     layout::{Layout, TextBox},
-    theme,
+    scale, theme,
 };
 
-/// Outer size of both windows.
-const SIZE: (i32, i32) = (451, 382);
+/// Size of the contents of both windows.
+const SIZE: (i32, i32) = (435, 343);
 
 const STM_SETIMAGE: u32 = 0x0172;
 
@@ -49,11 +49,7 @@ pub fn show_about(parent: &gui::WindowMain) -> AnyResult<()> {
 
     let title_font = theme::font("Segoe UI", 13, co::FW::NORMAL)?;
     let version_font = theme::font("Segoe UI", 11, co::FW::NORMAL)?;
-    let logo_image = images::load(
-        include_bytes!("../../assets/logo.png"),
-        gui::dpi_x(80),
-        true,
-    )?;
+    let logo_image = images::load(include_bytes!("../../assets/logo.png"), scale::px(80), true)?;
     // The closure owns the fonts and the image, so they live as long as the window.
     show(&window, parent, move || {
         theme::set_font(title.hwnd(), &title_font);
@@ -115,8 +111,12 @@ fn show(
 ) -> AnyResult<()> {
     let created = window.clone();
     let parent_area = parent.hwnd().GetWindowRect()?;
+    let font = theme::reduced_font()?;
     window.on().wm_create(move |_| {
         theme::place_centered(created.hwnd(), SIZE, parent_area)?;
+        if let Some(font) = &font {
+            theme::set_all_fonts(created.hwnd(), font);
+        }
         prepare()?;
         Ok(0)
     });

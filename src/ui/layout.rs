@@ -2,6 +2,8 @@
 
 use winsafe::{co, gui, prelude::*};
 
+use super::scale;
+
 /// Left, top, width and height in pixels at 100% scaling.
 pub type Bounds = (i32, i32, i32, i32);
 
@@ -40,7 +42,13 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
     }
 
     fn position(&self, bounds: Bounds) -> (i32, i32) {
-        gui::dpi(self.origin.0 + bounds.0, self.origin.1 + bounds.1)
+        scale::size(self.origin.0 + bounds.0, self.origin.1 + bounds.1)
+    }
+
+    /// Size of a checkbox or radio button. The box itself always has the scaling level of Windows.
+    fn button_size(bounds: Bounds) -> (i32, i32) {
+        let (width, height) = scale::size(bounds.2, bounds.3);
+        (width, height.max(gui::dpi_y(13)))
     }
 
     /// Creates a panel for other controls.
@@ -57,7 +65,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
             self.parent,
             gui::WindowControlOpts {
                 position: self.position(bounds),
-                size: gui::dpi(bounds.2, bounds.3),
+                size: scale::size(bounds.2, bounds.3),
                 style,
                 ex_style,
                 ..Default::default()
@@ -76,7 +84,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
             gui::LabelOpts {
                 text,
                 position: self.position(bounds),
-                size: gui::dpi(bounds.2, bounds.3),
+                size: scale::size(bounds.2, bounds.3),
                 control_style: style | co::SS::NOTIFY, // needed for tooltips
                 ..Default::default()
             },
@@ -112,7 +120,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
             kind,
             TextBox::Caption | TextBox::Message | TextBox::ScrollingMessage
         );
-        let (width, height) = gui::dpi(bounds.2, bounds.3);
+        let (width, height) = scale::size(bounds.2, bounds.3);
         let edit = gui::Edit::new(
             self.parent,
             gui::EditOpts {
@@ -144,7 +152,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
 
     /// Creates a button with a fixed control ID, or an automatic one if `ctrl_id` is 0.
     pub fn button_with_id(&self, text: &str, bounds: Bounds, ctrl_id: u16) -> gui::Button {
-        let (width, height) = gui::dpi(bounds.2, bounds.3);
+        let (width, height) = scale::size(bounds.2, bounds.3);
         gui::Button::new(
             self.parent,
             gui::ButtonOpts {
@@ -164,7 +172,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
             gui::CheckBoxOpts {
                 text,
                 position: self.position(bounds),
-                size: gui::dpi(bounds.2, bounds.3),
+                size: Self::button_size(bounds),
                 control_style: co::BS::AUTOCHECKBOX,
                 check_state: if checked {
                     co::BST::CHECKED
@@ -184,7 +192,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
             .map(|(index, &(text, bounds))| gui::RadioButtonOpts {
                 text,
                 position: self.position(bounds),
-                size: gui::dpi(bounds.2, bounds.3),
+                size: Self::button_size(bounds),
                 control_style: co::BS::AUTORADIOBUTTON,
                 selected: index == selected,
                 ..Default::default()
@@ -199,7 +207,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
             self.parent,
             gui::ComboBoxOpts {
                 position: self.position(bounds),
-                width: gui::dpi_x(bounds.2),
+                width: scale::px(bounds.2),
                 items,
                 selected_item: Some(0),
                 ..Default::default()
@@ -213,7 +221,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
             self.parent,
             gui::ListBoxOpts {
                 position: self.position(bounds),
-                size: gui::dpi(bounds.2, bounds.3),
+                size: scale::size(bounds.2, bounds.3),
                 control_style: co::LBS::NOTIFY | co::LBS::NOINTEGRALHEIGHT | co::LBS::EXTENDEDSEL,
                 window_style: co::WS::CHILD
                     | co::WS::VISIBLE
@@ -229,7 +237,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
 
     /// Creates a group box. Call this after creating the controls inside it.
     pub fn group_box(&self, title: &str, bounds: Bounds) -> gui::Button {
-        let (width, height) = gui::dpi(bounds.2, bounds.3);
+        let (width, height) = scale::size(bounds.2, bounds.3);
         gui::Button::new(
             self.parent,
             gui::ButtonOpts {

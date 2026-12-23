@@ -10,7 +10,7 @@ use winsafe::{
 use super::{
     dialogs, file_dialogs,
     layout::{Bounds, Layout, TextBox},
-    menu, text, theme, tooltips,
+    menu, scale, text, theme, tooltips,
 };
 use crate::{
     drives, files, messages,
@@ -18,8 +18,8 @@ use crate::{
     source::{Source, SourceError},
 };
 
-/// Outer size of the window.
-const SIZE: (i32, i32) = (1113, 766);
+/// Size of the contents of the window.
+const SIZE: (i32, i32) = (1097, 707);
 
 /// Positions of the group boxes, relative to the panel that contains them.
 const SOURCE_GROUP: Bounds = (10, 10, 510, 97);
@@ -147,6 +147,7 @@ struct Controls {
     group_boxes: Vec<gui::Button>,
     preview_group: gui::Button,
 
+    reduced_font: Option<DeleteObjectGuard<HFONT>>,
     bold_font: DeleteObjectGuard<HFONT>,
     script_font: DeleteObjectGuard<HFONT>,
     _menu_icons: Vec<DeleteObjectGuard<HBITMAP>>,
@@ -163,15 +164,18 @@ pub struct MainWindow(Rc<Controls>);
 
 impl MainWindow {
     pub fn new() -> AnyResult<Self> {
+        let style = co::WS::CAPTION
+            | co::WS::SYSMENU
+            | co::WS::MINIMIZEBOX
+            | co::WS::CLIPCHILDREN
+            | co::WS::BORDER;
+        scale::fit(SIZE, style, primary_work_area()?)?;
+
         let menu_bar = menu::create()?;
         let window = gui::WindowMain::new(gui::WindowMainOpts {
             title: concat!("USB Media Auto Duplicator v", env!("CARGO_PKG_VERSION")),
             class_icon: gui::Icon::Id(theme::APP_ICON_ID),
-            style: co::WS::CAPTION
-                | co::WS::SYSMENU
-                | co::WS::MINIMIZEBOX
-                | co::WS::CLIPCHILDREN
-                | co::WS::BORDER,
+            style,
             menu: menu_bar.menu,
             ..Default::default()
         });
@@ -296,6 +300,7 @@ impl MainWindow {
             run,
             group_boxes,
             preview_group,
+            reduced_font: theme::reduced_font()?,
             bold_font: theme::font("Segoe UI", 9, co::FW::BOLD)?,
             script_font: theme::font("Consolas", 12, co::FW::NORMAL)?,
             _menu_icons: menu_bar.icons,
@@ -475,6 +480,13 @@ impl MainWindow {
             Ok(co::CDRF::SKIPDEFAULT)
         });
     }
+}
+
+/// The part of the primary screen that is not covered by the taskbar.
+fn primary_work_area() -> SysResult<RECT> {
+    HMONITOR::MonitorFromPoint(POINT::default(), co::MONITOR::DEFAULTTOPRIMARY)
+        .GetMonitorInfo()
+        .map(|monitor| monitor.rcWork)
 }
 
 /// Draws the text of a checkbox in red. Themed checkboxes ignore the usual text colour.
@@ -693,10 +705,11 @@ impl ManualPane {
 impl Controls {
     /// Finishes the window once all controls exist.
     fn prepare(&self) -> AnyResult<()> {
-        let monitor = HMONITOR::MonitorFromPoint(POINT::default(), co::MONITOR::DEFAULTTOPRIMARY)
-            .GetMonitorInfo()?;
-        theme::place_centered(self.window.hwnd(), SIZE, monitor.rcMonitor)?;
+        theme::place_centered(self.window.hwnd(), SIZE, primary_work_area()?)?;
 
+        if let Some(font) = &self.reduced_font {
+            theme::set_all_fonts(self.window.hwnd(), font);
+        }
         for group_box in &self.group_boxes {
             theme::set_font(group_box.hwnd(), &self.bold_font);
         }

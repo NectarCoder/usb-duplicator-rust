@@ -2,8 +2,10 @@
 
 use winsafe::{
     COLORREF, HBRUSH, HDC, HFONT, HWND, HwndPlace, POINT, RECT, SIZE, SysResult, co,
-    guard::DeleteObjectGuard, gui, msg,
+    guard::DeleteObjectGuard, msg,
 };
+
+use super::scale;
 
 /// Icon resource IDs, assigned in `build.rs`.
 pub const APP_ICON_ID: u16 = 1;
@@ -17,9 +19,8 @@ pub const WHITE: COLORREF = COLORREF::from_rgb(255, 255, 255);
 
 /// Creates a font. The size is in points.
 pub fn font(face: &str, points: i32, weight: co::FW) -> SysResult<DeleteObjectGuard<HFONT>> {
-    let pixels_per_inch = gui::dpi_y(96);
     HFONT::CreateFont(
-        SIZE::with(0, -(points * pixels_per_inch / 72)),
+        SIZE::with(0, -(points * scale::dpi() / 72)),
         0,
         0,
         weight,
@@ -33,6 +34,21 @@ pub fn font(face: &str, points: i32, weight: co::FW) -> SysResult<DeleteObjectGu
         co::PITCH::DEFAULT,
         face,
     )
+}
+
+/// Font for ordinary controls if the default one is too large, see [`scale`].
+pub fn reduced_font() -> SysResult<Option<DeleteObjectGuard<HFONT>>> {
+    scale::is_reduced()
+        .then(|| font("Segoe UI", 9, co::FW::NORMAL))
+        .transpose()
+}
+
+/// Applies `font` to all controls in `window`. It must live at least as long as the window.
+pub fn set_all_fonts(window: &HWND, font: &HFONT) {
+    window.EnumChildWindows(|control| {
+        set_font(&control, font);
+        true
+    });
 }
 
 /// Applies `font`, which must live at least as long as the control.
@@ -57,9 +73,13 @@ pub fn paint_with(hdc: &HDC, text: COLORREF, background: COLORREF) -> SysResult<
     })
 }
 
-/// Gives a window its outer size, including title bar and borders, and centres it on `area`.
-pub fn place_centered(window: &HWND, (width, height): (i32, i32), area: RECT) -> SysResult<()> {
-    let (width, height) = gui::dpi(width, height);
+/// Resizes a window so that its contents have the size `client`, and centres it on `area`.
+pub fn place_centered(window: &HWND, client: (i32, i32), area: RECT) -> SysResult<()> {
+    let outer = window.GetWindowRect()?;
+    let inner = window.GetClientRect()?;
+    let (width, height) = scale::size(client.0, client.1);
+    let width = width + (outer.right - outer.left) - inner.right;
+    let height = height + (outer.bottom - outer.top) - inner.bottom;
     window.SetWindowPos(
         HwndPlace::None,
         POINT::with(
