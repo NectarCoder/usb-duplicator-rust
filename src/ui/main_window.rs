@@ -1,11 +1,6 @@
 //! The main window and everything its controls do.
 
-use std::{
-    cell::{Cell, RefCell},
-    env,
-    path::Path,
-    rc::Rc,
-};
+use std::{cell::RefCell, path::Path, rc::Rc};
 
 use winsafe::{
     AnyResult, HBITMAP, HBRUSH, HFONT, HMONITOR, POINT, RECT, SysResult, co,
@@ -15,15 +10,16 @@ use winsafe::{
 use super::{
     dialogs, file_dialogs,
     layout::{Bounds, Layout, TextBox},
-    menu, text, theme, tooltips,
+    menu, scale, text, theme, tooltips,
 };
 use crate::{
     drives, files, messages,
-    script::{self, ClearMode},
+    script::{ClearMode, Job, Options},
+    source::{Source, SourceError},
 };
 
-/// Outer size of the window.
-const SIZE: (i32, i32) = (1113, 766);
+/// Size of the contents of the window.
+const SIZE: (i32, i32) = (1097, 707);
 
 /// Positions of the group boxes, relative to the panel that contains them.
 const SOURCE_GROUP: Bounds = (10, 10, 510, 97);
@@ -76,15 +72,6 @@ fn origin(group: Bounds) -> (i32, i32) {
     (group.0, group.1)
 }
 
-/// The settings that the next script uses.
-#[derive(Default)]
-struct State {
-    drives: RefCell<Vec<char>>,
-    parallel: Cell<bool>,
-    clear: Cell<bool>,
-    clear_mode: Cell<ClearMode>,
-}
-
 /// "Checkboxes" pane.
 struct CheckBoxPane {
     panel: gui::WindowControl,
@@ -121,7 +108,10 @@ struct ManualPane {
 
 struct Controls {
     window: gui::WindowMain,
-    state: State,
+
+    /// What the script in the preview does. Later changes to the other controls do not affect it
+    /// until "Apply" is clicked again.
+    applied: RefCell<Option<Job>>,
 
     source: gui::Edit,
     browse_folder: gui::Button,
@@ -157,9 +147,16 @@ struct Controls {
     group_boxes: Vec<gui::Button>,
     preview_group: gui::Button,
 
+    reduced_font: Option<DeleteObjectGuard<HFONT>>,
     bold_font: DeleteObjectGuard<HFONT>,
     script_font: DeleteObjectGuard<HFONT>,
     _menu_icons: Vec<DeleteObjectGuard<HBITMAP>>,
+}
+
+/// A script that is ready to be saved or run.
+struct Output {
+    script: String,
+    targets_c_drive: bool,
 }
 
 #[derive(Clone)]
@@ -167,15 +164,18 @@ pub struct MainWindow(Rc<Controls>);
 
 impl MainWindow {
     pub fn new() -> AnyResult<Self> {
+        let style = co::WS::CAPTION
+            | co::WS::SYSMENU
+            | co::WS::MINIMIZEBOX
+            | co::WS::CLIPCHILDREN
+            | co::WS::BORDER;
+        scale::fit(SIZE, style, primary_work_area()?)?;
+
         let menu_bar = menu::create()?;
         let window = gui::WindowMain::new(gui::WindowMainOpts {
             title: concat!("USB Media Auto Duplicator v", env!("CARGO_PKG_VERSION")),
             class_icon: gui::Icon::Id(theme::APP_ICON_ID),
-            style: co::WS::CAPTION
-                | co::WS::SYSMENU
-                | co::WS::MINIMIZEBOX
-                | co::WS::CLIPCHILDREN
-                | co::WS::BORDER,
+            style,
             menu: menu_bar.menu,
             ..Default::default()
         });
@@ -275,7 +275,7 @@ impl MainWindow {
 
         let main = Self(Rc::new(Controls {
             window,
-            state: State::default(),
+            applied: RefCell::new(None),
             source,
             browse_folder,
             browse_file,
@@ -300,6 +300,7 @@ impl MainWindow {
             run,
             group_boxes,
             preview_group,
+            reduced_font: theme::reduced_font()?,
             bold_font: theme::font("Segoe UI", 9, co::FW::BOLD)?,
             script_font: theme::font("Consolas", 12, co::FW::NORMAL)?,
             _menu_icons: menu_bar.icons,
@@ -316,18 +317,32 @@ impl MainWindow {
         Ok(())
     }
 
+    /// Turns `action` into an event handler. WinSafe closes the app if a handler returns an error,
+    /// so errors are shown to the user instead.
+    fn handler(
+        &self,
+        action: fn(&Controls) -> AnyResult<()>,
+    ) -> impl Fn() -> AnyResult<()> + 'static {
+        let main = self.clone();
+        move || {
+            if let Err(error) = action(&main.0) {
+                // Nothing sensible is left to do if even the message cannot be shown.
+                let _ = main.0.error("An error occured", &format!("ERROR: {error}"));
+            }
+            Ok(())
+        }
+    }
+
     /// Calls `action` when `button` is clicked.
     fn on_click(&self, button: &gui::Button, action: fn(&Controls) -> AnyResult<()>) {
-        let main = self.clone();
-        button.on().bn_clicked(move || action(&main.0));
+        button.on().bn_clicked(self.handler(action));
     }
 
     fn on_menu(&self, id: u16, action: fn(&Controls) -> AnyResult<()>) {
-        let main = self.clone();
         self.0
             .window
             .on()
-            .wm_command_acc_menu(id, move || action(&main.0));
+            .wm_command_acc_menu(id, self.handler(action));
     }
 
     fn handle_window(&self) {
@@ -359,11 +374,10 @@ impl MainWindow {
             c.set_source(file_dialogs::pick_file(c.window.hwnd())?)
         });
 
-        let main = self.clone();
-        c.pane_choice.on().bn_clicked(move || {
-            main.0.show_selected_pane();
+        c.pane_choice.on().bn_clicked(self.handler(|c| {
+            c.show_selected_pane();
             Ok(())
-        });
+        }));
         self.on_click(&c.check_boxes.select_all, |c| {
             c.check_boxes.select_all();
             Ok(())
@@ -371,11 +385,10 @@ impl MainWindow {
         self.on_click(&c.check_boxes.deselect_all, |c| {
             c.check_boxes.deselect_all()
         });
-        let main = self.clone();
-        c.check_boxes.c_drive.on().bn_clicked(move || {
-            main.0.check_boxes.update_warning()?;
-            Ok(())
-        });
+        c.check_boxes
+            .c_drive
+            .on()
+            .bn_clicked(self.handler(|c| Ok(c.check_boxes.update_warning()?)));
         self.on_click(&c.lists.select, |c| c.lists.select());
         self.on_click(&c.lists.remove, |c| c.lists.remove());
         self.on_click(&c.lists.reset, |c| c.lists.reset());
@@ -385,23 +398,12 @@ impl MainWindow {
         });
         self.on_click(&c.manual.reset, |c| c.manual.reset());
 
-        let main = self.clone();
-        c.clear_choice.on().bn_clicked(move || {
-            main.0.update_clear_choice();
+        c.clear_choice.on().bn_clicked(self.handler(|c| {
+            c.enable_clear_mode();
             Ok(())
-        });
-        let main = self.clone();
-        c.clear_mode.on().cbn_sel_change(move || {
-            main.0.update_clear_mode();
-            Ok(())
-        });
+        }));
         self.on_click(&c.clear_help, |c| {
             c.info("Info Help - Clear USB Data", messages::CLEAR_USB_INFO)
-        });
-        let main = self.clone();
-        c.method_choice.on().bn_clicked(move || {
-            main.0.update_method();
-            Ok(())
         });
         self.on_click(&c.method_help, |c| {
             c.info(
@@ -412,19 +414,20 @@ impl MainWindow {
 
         self.on_click(&c.apply, Controls::apply);
         self.on_click(&c.clear_all, Controls::clear_all);
-        self.on_click(&c.clear_preview, |c| Ok(c.preview.set_text("")?));
-        let main = self.clone();
+        self.on_click(&c.clear_preview, |c| c.set_applied(None));
         c.theme
             .on()
-            .cbn_sel_change(move || Ok(main.0.preview.hwnd().InvalidateRect(None, true)?));
+            .cbn_sel_change(self.handler(|c| Ok(c.preview.hwnd().InvalidateRect(None, true)?)));
 
-        let main = self.clone();
-        c.use_batch_number.on().bn_clicked(move || {
-            let enable = main.0.use_batch_number.is_checked();
-            main.0.batch_name_label.hwnd().EnableWindow(enable);
-            main.0.batch_name.hwnd().EnableWindow(enable);
-            Ok(())
-        });
+        c.use_batch_number.on().bn_clicked(self.handler(|c| {
+            let enable = c.use_batch_number.is_checked();
+            c.batch_name_label.hwnd().EnableWindow(enable);
+            c.batch_name.hwnd().EnableWindow(enable);
+            c.show_script()
+        }));
+        c.batch_name
+            .on()
+            .en_change(self.handler(Controls::show_script));
         self.on_click(&c.save, Controls::save);
         self.on_click(&c.run, Controls::run);
     }
@@ -477,6 +480,13 @@ impl MainWindow {
             Ok(co::CDRF::SKIPDEFAULT)
         });
     }
+}
+
+/// The part of the primary screen that is not covered by the taskbar.
+fn primary_work_area() -> SysResult<RECT> {
+    HMONITOR::MonitorFromPoint(POINT::default(), co::MONITOR::DEFAULTTOPRIMARY)
+        .GetMonitorInfo()
+        .map(|monitor| monitor.rcWork)
 }
 
 /// Draws the text of a checkbox in red. Themed checkboxes ignore the usual text colour.
@@ -695,10 +705,11 @@ impl ManualPane {
 impl Controls {
     /// Finishes the window once all controls exist.
     fn prepare(&self) -> AnyResult<()> {
-        let monitor = HMONITOR::MonitorFromPoint(POINT::default(), co::MONITOR::DEFAULTTOPRIMARY)
-            .GetMonitorInfo()?;
-        theme::place_centered(self.window.hwnd(), SIZE, monitor.rcMonitor)?;
+        theme::place_centered(self.window.hwnd(), SIZE, primary_work_area()?)?;
 
+        if let Some(font) = &self.reduced_font {
+            theme::set_all_fonts(self.window.hwnd(), font);
+        }
         for group_box in &self.group_boxes {
             theme::set_font(group_box.hwnd(), &self.bold_font);
         }
@@ -742,6 +753,11 @@ impl Controls {
         Ok(())
     }
 
+    fn error(&self, title: &str, text: &str) -> AnyResult<()> {
+        self.message(title, text, co::MB::OK | co::MB::ICONERROR)?;
+        Ok(())
+    }
+
     /// Shows a warning and returns whether the user wants to go on.
     fn confirm(&self, title: &str, text: &str) -> SysResult<bool> {
         let answer = self.message(title, text, co::MB::OKCANCEL | co::MB::ICONWARNING)?;
@@ -770,95 +786,114 @@ impl Controls {
         }
     }
 
-    fn update_clear_choice(&self) {
-        let clear = self.clear_choice.selected_index() == Some(0);
-        self.state.clear.set(clear);
-        self.clear_mode.hwnd().EnableWindow(clear);
+    /// Whether "Yes, clear USB of all existing data" is selected.
+    fn wants_clear(&self) -> bool {
+        self.clear_choice.selected_index() == Some(0)
     }
 
-    fn update_clear_mode(&self) {
-        self.state
-            .clear_mode
-            .set(match self.clear_mode.items().selected_index() {
-                Some(1) => ClearMode::OneByOne,
-                _ => ClearMode::AllFirst,
-            });
+    fn enable_clear_mode(&self) {
+        self.clear_mode.hwnd().EnableWindow(self.wants_clear());
     }
 
-    fn update_method(&self) {
-        let parallel = self.method_choice.selected_index() == Some(1);
-        self.state.parallel.set(parallel);
+    /// Reads how to copy from the controls.
+    fn options(&self) -> Options {
+        let clear_mode = match self.clear_mode.items().selected_index() {
+            Some(1) => ClearMode::OneByOne,
+            _ => ClearMode::AllFirst,
+        };
+        Options {
+            parallel: self.method_choice.selected_index() == Some(1),
+            clear: self.wants_clear().then_some(clear_mode),
+        }
     }
 
-    /// Shows an error and returns `true` if the source is on one of the destination drives.
-    fn reject_same_drive(&self) -> AnyResult<bool> {
-        let same = drives::source_is_destination(
-            &text::read(self.source.hwnd())?,
-            &self.state.drives.borrow(),
-        );
+    /// Shows an error and returns `true` if the source drive is one of the destination drives.
+    fn reject_same_drive(&self, source: Option<char>, drives: &[char]) -> AnyResult<bool> {
+        let same = source.is_some_and(|letter| drives.contains(&letter));
         if same {
-            self.message(
-                "Set Destination Drive Error",
-                messages::SAME_DRIVE_ERROR,
-                co::MB::OK | co::MB::ICONERROR,
-            )?;
+            self.error("Set Destination Drive Error", messages::SAME_DRIVE_ERROR)?;
         }
         Ok(same)
     }
 
-    /// Reads the manually entered letters. Returns `false` if they include the source drive.
-    fn process_manual_input(&self) -> AnyResult<bool> {
+    /// Reads the manually entered letters. Returns `None` if they include the source drive.
+    fn process_manual_input(&self) -> AnyResult<Option<Vec<char>>> {
+        // "Process" also works before a source is entered.
+        let source = Source::from_input(&text::read(self.source.hwnd())?)
+            .ok()
+            .and_then(|source| source.drive());
         let drives = drives::parse_manual_input(&text::read(self.manual.input.hwnd())?);
-        *self.state.drives.borrow_mut() = drives.clone();
-        if self.reject_same_drive()? {
-            return Ok(false);
+        if self.reject_same_drive(source, &drives)? {
+            return Ok(None);
         }
         self.manual
             .accepted
-            .set_text(&script::to_crlf(&drives::format_list(&drives)))?;
+            .set_text(&drives::format_list(&drives))?;
         self.manual
             .warning
             .set_text(drives::manual_c_drive_warning(&drives))?;
-        Ok(true)
+        Ok(Some(drives))
+    }
+
+    /// Reads the destination drives from the visible pane. Returns `None` if they include the
+    /// source drive.
+    fn destinations(&self, source: &Source) -> AnyResult<Option<Vec<char>>> {
+        let drives = match self.pane_choice.selected_index() {
+            Some(2) => return self.process_manual_input(),
+            Some(1) => self.lists.chosen()?,
+            _ => self.check_boxes.checked(),
+        };
+        Ok((!self.reject_same_drive(source.drive(), &drives)?).then_some(drives))
     }
 
     /// Generates the script and shows it in the preview.
     fn apply(&self) -> AnyResult<()> {
-        let source = text::read(self.source.hwnd())?;
-        if source.is_empty() {
-            self.message(
-                "Source Path Empty",
-                messages::SOURCE_EMPTY_ERROR,
-                co::MB::OK | co::MB::ICONERROR,
-            )?;
-            return Ok(());
-        }
-
-        match self.pane_choice.selected_index() {
-            Some(2) => {
-                if !self.process_manual_input()? {
-                    return Ok(());
-                }
+        let source = match Source::from_input(&text::read(self.source.hwnd())?) {
+            Ok(source) => source,
+            Err(SourceError::Empty) => {
+                return self.error("Source Path Empty", messages::SOURCE_EMPTY_ERROR);
             }
-            pane => {
-                *self.state.drives.borrow_mut() = if pane == Some(1) {
-                    self.lists.chosen()?
-                } else {
-                    self.check_boxes.checked()
-                };
-                if self.reject_same_drive()? {
-                    return Ok(());
-                }
+            Err(SourceError::Invalid) => {
+                return self.error("Source Path Invalid", messages::SOURCE_INVALID_ERROR);
             }
-        }
-
-        let options = script::Options {
-            parallel: self.state.parallel.get(),
-            clear: self.state.clear.get().then(|| self.state.clear_mode.get()),
         };
-        let script = script::generate(&self.state.drives.borrow(), &source, options);
-        self.preview.set_text(&script::to_crlf(&script))?;
+        let Some(drives) = self.destinations(&source)? else {
+            return Ok(());
+        };
+        if drives.is_empty() {
+            return self.error("No Destination Drives", messages::NO_DRIVES_ERROR);
+        }
+        let job = Job {
+            source,
+            drives,
+            options: self.options(),
+        };
+        if job.has_ambiguous_source() {
+            return self.error("Source Path Invalid", messages::SOURCE_AMBIGUOUS_ERROR);
+        }
+        self.set_applied(Some(job))
+    }
+
+    fn set_applied(&self, job: Option<Job>) -> AnyResult<()> {
+        *self.applied.borrow_mut() = job;
+        self.show_script()
+    }
+
+    /// Shows exactly what would be saved or run.
+    fn show_script(&self) -> AnyResult<()> {
+        let batch_name = self.batch_name()?;
+        let job = self.applied.borrow().clone();
+        let script = job.map(|job| job.script(batch_name.as_deref()));
+        self.preview.set_text(&script.unwrap_or_default())?;
         Ok(())
+    }
+
+    /// Returns the name of the batch number file, or `None` if it is not wanted.
+    fn batch_name(&self) -> SysResult<Option<String>> {
+        if !self.use_batch_number.is_checked() {
+            return Ok(None);
+        }
+        Ok(Some(text::read(self.batch_name.hwnd())?.trim().to_owned()))
     }
 
     /// Puts everything on the left back to its defaults and empties the preview.
@@ -867,84 +902,76 @@ impl Controls {
 
         self.clear_choice[0].select(false);
         self.clear_choice[1].select(true);
-        self.update_clear_choice();
+        self.enable_clear_mode();
         self.clear_mode.items().select(Some(0));
-        self.update_clear_mode();
 
         self.method_choice[0].select(true);
         self.method_choice[1].select(false);
-        self.update_method();
 
         self.lists.reset()?;
         self.manual.reset()?;
         self.check_boxes.deselect_all()?;
-        self.preview.set_text("")?;
-        Ok(())
+        self.set_applied(None)
     }
 
-    /// Returns the previewed script, with the batch number commands if they are wanted.
-    fn output(&self) -> SysResult<String> {
-        let batch_file = if self.use_batch_number.is_checked() {
-            Some(format!(
-                "{}\\{}",
-                text::read(self.source.hwnd())?,
-                text::read(self.batch_name.hwnd())?
-            ))
-        } else {
-            None
+    /// Returns what the preview shows. Shows an error and returns `None` if it cannot be used.
+    fn output(&self) -> AnyResult<Option<Output>> {
+        let Some(job) = self.applied.borrow().clone() else {
+            self.error("Preview Empty", messages::PREVIEW_EMPTY_ERROR)?;
+            return Ok(None);
         };
-        Ok(script::with_batch_number(
-            &text::read(self.preview.hwnd())?,
-            batch_file.as_deref(),
-        ))
-    }
-
-    /// Tells whether any pane warns about `C:`, even one that is hidden.
-    fn has_c_drive_warning(&self) -> SysResult<bool> {
-        for warning in [
-            &self.manual.warning,
-            &self.check_boxes.warning,
-            &self.lists.warning,
-        ] {
-            if !text::read(warning.hwnd())?.is_empty() {
-                return Ok(true);
-            }
+        let batch_name = self.batch_name()?;
+        if batch_name
+            .as_deref()
+            .is_some_and(|name| !job.accepts_batch_name(name))
+        {
+            self.error("Batch Number File Name", messages::BATCH_NAME_ERROR)?;
+            return Ok(None);
         }
-        Ok(false)
+        Ok(Some(Output {
+            script: job.script(batch_name.as_deref()),
+            targets_c_drive: drives::contains_c_drive(&job.drives),
+        }))
     }
 
     fn save(&self) -> AnyResult<()> {
-        if self.has_c_drive_warning()?
+        let Some(output) = self.output()? else {
+            return Ok(());
+        };
+        if output.targets_c_drive
             && !self.confirm("C: Drive Detected!", messages::C_DRIVE_EXPORT_WARNING)?
         {
             return Ok(());
         }
         if let Some(path) = file_dialogs::pick_save_path(self.window.hwnd())? {
-            // Like in the Java version, the user is not told about a failure.
-            if let Err(error) = files::export(Path::new(&path), &self.output()?) {
-                eprintln!("Could not save {path}: {error}");
-            }
+            files::export(Path::new(&path), &output.script)
+                .map_err(|error| format!("Could not save {path}: {error}"))?;
         }
         Ok(())
     }
 
     fn run(&self) -> AnyResult<()> {
+        let Some(output) = self.output()? else {
+            return Ok(());
+        };
         if !self.confirm("Instant CMD Run", messages::RUN_WARNING)? {
             return Ok(());
         }
-        if self.has_c_drive_warning()?
+        if output.targets_c_drive
             && !self.confirm("C: Drive Detected!", messages::C_DRIVE_RUN_WARNING)?
         {
             return Ok(());
         }
-        let base = env::current_dir()?;
-        if let Err(error) = files::run(&base, &self.output()?) {
-            // The message below is still useful if the log cannot be written.
-            let _ = files::log_error(&base, &error);
-            self.message(
+        let base = files::data_dir()?;
+        if let Err(error) = files::run(&base, &output.script) {
+            // The error is still worth showing if the log cannot be written.
+            let log = match files::log_error(&base, &error) {
+                Ok(path) => format!("\n\nDetails were saved in {}", path.display()),
+                Err(_) => String::new(),
+            };
+            self.error(
                 "An error occured",
-                messages::RUN_ERROR,
-                co::MB::OK | co::MB::ICONWARNING,
+                &format!("{}\n\n{error}{log}", messages::RUN_ERROR),
             )?;
         }
         Ok(())

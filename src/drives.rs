@@ -25,9 +25,9 @@ fn parse_letter(entry: &str) -> Option<char> {
     }
 }
 
-/// Formats drives one per line, e.g. `E:\nF:\n`.
+/// Formats drives one per line, e.g. `E:\r\nF:\r\n`.
 pub fn format_list(drives: &[char]) -> String {
-    drives.iter().map(|drive| format!("{drive}:\n")).collect()
+    drives.iter().map(|drive| format!("{drive}:\r\n")).collect()
 }
 
 /// Returns the drive letters of labels such as `E:`.
@@ -52,15 +52,6 @@ pub fn manual_c_drive_warning(drives: &[char]) -> &'static str {
     }
 }
 
-/// Tells whether the source path is on one of the destination drives.
-pub fn source_is_destination(source: &str, drives: &[char]) -> bool {
-    source.chars().next().is_some_and(|first| {
-        drives
-            .iter()
-            .any(|drive| drive.eq_ignore_ascii_case(&first))
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -72,24 +63,15 @@ mod tests {
         assert_eq!(rows.len(), 18);
         for row in rows {
             let drives = parse_manual_input(&row[0]);
-            assert_eq!(format_list(&drives), row[1], "input {:?}", row[0]);
+            // The Java version left it to the text box to use Windows line endings.
+            let expected = row[1].replace('\n', "\r\n");
+            assert_eq!(format_list(&drives), expected, "input {:?}", row[0]);
             assert_eq!(
                 manual_c_drive_warning(&drives),
                 row[2],
                 "input {:?}",
                 row[0]
             );
-        }
-    }
-
-    #[test]
-    fn same_drive_check_matches_java() {
-        let rows = rows(include_str!("../tests/fixtures/same_drive.tsv"));
-        assert_eq!(rows.len(), 8);
-        for row in rows {
-            let drives: Vec<char> = row[1].chars().filter(|c| *c != ',').collect();
-            let same = source_is_destination(&row[0], &drives);
-            assert_eq!(same.to_string(), row[2], "source {:?}", row[0]);
         }
     }
 
