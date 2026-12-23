@@ -312,18 +312,32 @@ impl MainWindow {
         Ok(())
     }
 
+    /// Turns `action` into an event handler. WinSafe closes the app if a handler returns an error,
+    /// so errors are shown to the user instead.
+    fn handler(
+        &self,
+        action: fn(&Controls) -> AnyResult<()>,
+    ) -> impl Fn() -> AnyResult<()> + 'static {
+        let main = self.clone();
+        move || {
+            if let Err(error) = action(&main.0) {
+                // Nothing sensible is left to do if even the message cannot be shown.
+                let _ = main.0.error("An error occured", &format!("ERROR: {error}"));
+            }
+            Ok(())
+        }
+    }
+
     /// Calls `action` when `button` is clicked.
     fn on_click(&self, button: &gui::Button, action: fn(&Controls) -> AnyResult<()>) {
-        let main = self.clone();
-        button.on().bn_clicked(move || action(&main.0));
+        button.on().bn_clicked(self.handler(action));
     }
 
     fn on_menu(&self, id: u16, action: fn(&Controls) -> AnyResult<()>) {
-        let main = self.clone();
         self.0
             .window
             .on()
-            .wm_command_acc_menu(id, move || action(&main.0));
+            .wm_command_acc_menu(id, self.handler(action));
     }
 
     fn handle_window(&self) {
@@ -355,11 +369,10 @@ impl MainWindow {
             c.set_source(file_dialogs::pick_file(c.window.hwnd())?)
         });
 
-        let main = self.clone();
-        c.pane_choice.on().bn_clicked(move || {
-            main.0.show_selected_pane();
+        c.pane_choice.on().bn_clicked(self.handler(|c| {
+            c.show_selected_pane();
             Ok(())
-        });
+        }));
         self.on_click(&c.check_boxes.select_all, |c| {
             c.check_boxes.select_all();
             Ok(())
@@ -367,11 +380,10 @@ impl MainWindow {
         self.on_click(&c.check_boxes.deselect_all, |c| {
             c.check_boxes.deselect_all()
         });
-        let main = self.clone();
-        c.check_boxes.c_drive.on().bn_clicked(move || {
-            main.0.check_boxes.update_warning()?;
-            Ok(())
-        });
+        c.check_boxes
+            .c_drive
+            .on()
+            .bn_clicked(self.handler(|c| Ok(c.check_boxes.update_warning()?)));
         self.on_click(&c.lists.select, |c| c.lists.select());
         self.on_click(&c.lists.remove, |c| c.lists.remove());
         self.on_click(&c.lists.reset, |c| c.lists.reset());
@@ -381,11 +393,10 @@ impl MainWindow {
         });
         self.on_click(&c.manual.reset, |c| c.manual.reset());
 
-        let main = self.clone();
-        c.clear_choice.on().bn_clicked(move || {
-            main.0.enable_clear_mode();
+        c.clear_choice.on().bn_clicked(self.handler(|c| {
+            c.enable_clear_mode();
             Ok(())
-        });
+        }));
         self.on_click(&c.clear_help, |c| {
             c.info("Info Help - Clear USB Data", messages::CLEAR_USB_INFO)
         });
@@ -399,20 +410,19 @@ impl MainWindow {
         self.on_click(&c.apply, Controls::apply);
         self.on_click(&c.clear_all, Controls::clear_all);
         self.on_click(&c.clear_preview, |c| c.set_applied(None));
-        let main = self.clone();
         c.theme
             .on()
-            .cbn_sel_change(move || Ok(main.0.preview.hwnd().InvalidateRect(None, true)?));
+            .cbn_sel_change(self.handler(|c| Ok(c.preview.hwnd().InvalidateRect(None, true)?)));
 
-        let main = self.clone();
-        c.use_batch_number.on().bn_clicked(move || {
-            let enable = main.0.use_batch_number.is_checked();
-            main.0.batch_name_label.hwnd().EnableWindow(enable);
-            main.0.batch_name.hwnd().EnableWindow(enable);
-            main.0.show_script()
-        });
-        let main = self.clone();
-        c.batch_name.on().en_change(move || main.0.show_script());
+        c.use_batch_number.on().bn_clicked(self.handler(|c| {
+            let enable = c.use_batch_number.is_checked();
+            c.batch_name_label.hwnd().EnableWindow(enable);
+            c.batch_name.hwnd().EnableWindow(enable);
+            c.show_script()
+        }));
+        c.batch_name
+            .on()
+            .en_change(self.handler(Controls::show_script));
         self.on_click(&c.save, Controls::save);
         self.on_click(&c.run, Controls::run);
     }
@@ -921,10 +931,8 @@ impl Controls {
             return Ok(());
         }
         if let Some(path) = file_dialogs::pick_save_path(self.window.hwnd())? {
-            // Like in the Java version, the user is not told about a failure.
-            if let Err(error) = files::export(Path::new(&path), &output.script) {
-                eprintln!("Could not save {path}: {error}");
-            }
+            files::export(Path::new(&path), &output.script)
+                .map_err(|error| format!("Could not save {path}: {error}"))?;
         }
         Ok(())
     }
