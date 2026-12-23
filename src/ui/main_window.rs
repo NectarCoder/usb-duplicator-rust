@@ -1,6 +1,6 @@
 //! The main window and everything its controls do.
 
-use std::{env, path::Path, rc::Rc};
+use std::{cell::RefCell, env, path::Path, rc::Rc};
 
 use winsafe::{
     AnyResult, HBITMAP, HBRUSH, HFONT, HMONITOR, POINT, RECT, SysResult, co,
@@ -14,7 +14,8 @@ use super::{
 };
 use crate::{
     drives, files, messages,
-    script::{self, ClearMode},
+    script::{ClearMode, Job, Options},
+    source::{Source, SourceError},
 };
 
 /// Outer size of the window.
@@ -108,6 +109,10 @@ struct ManualPane {
 struct Controls {
     window: gui::WindowMain,
 
+    /// What the script in the preview does. Later changes to the other controls do not affect it
+    /// until "Apply" is clicked again.
+    applied: RefCell<Option<Job>>,
+
     source: gui::Edit,
     browse_folder: gui::Button,
     browse_file: gui::Button,
@@ -145,6 +150,12 @@ struct Controls {
     bold_font: DeleteObjectGuard<HFONT>,
     script_font: DeleteObjectGuard<HFONT>,
     _menu_icons: Vec<DeleteObjectGuard<HBITMAP>>,
+}
+
+/// A script that is ready to be saved or run.
+struct Output {
+    script: String,
+    targets_c_drive: bool,
 }
 
 #[derive(Clone)]
@@ -260,6 +271,7 @@ impl MainWindow {
 
         let main = Self(Rc::new(Controls {
             window,
+            applied: RefCell::new(None),
             source,
             browse_folder,
             browse_file,
@@ -386,7 +398,7 @@ impl MainWindow {
 
         self.on_click(&c.apply, Controls::apply);
         self.on_click(&c.clear_all, Controls::clear_all);
-        self.on_click(&c.clear_preview, |c| Ok(c.preview.set_text("")?));
+        self.on_click(&c.clear_preview, |c| c.set_applied(None));
         let main = self.clone();
         c.theme
             .on()
@@ -397,8 +409,10 @@ impl MainWindow {
             let enable = main.0.use_batch_number.is_checked();
             main.0.batch_name_label.hwnd().EnableWindow(enable);
             main.0.batch_name.hwnd().EnableWindow(enable);
-            Ok(())
+            main.0.show_script()
         });
+        let main = self.clone();
+        c.batch_name.on().en_change(move || main.0.show_script());
         self.on_click(&c.save, Controls::save);
         self.on_click(&c.run, Controls::run);
     }
@@ -716,6 +730,11 @@ impl Controls {
         Ok(())
     }
 
+    fn error(&self, title: &str, text: &str) -> AnyResult<()> {
+        self.message(title, text, co::MB::OK | co::MB::ICONERROR)?;
+        Ok(())
+    }
+
     /// Shows a warning and returns whether the user wants to go on.
     fn confirm(&self, title: &str, text: &str) -> SysResult<bool> {
         let answer = self.message(title, text, co::MB::OKCANCEL | co::MB::ICONWARNING)?;
@@ -754,39 +773,39 @@ impl Controls {
     }
 
     /// Reads how to copy from the controls.
-    fn options(&self) -> script::Options {
+    fn options(&self) -> Options {
         let clear_mode = match self.clear_mode.items().selected_index() {
             Some(1) => ClearMode::OneByOne,
             _ => ClearMode::AllFirst,
         };
-        script::Options {
+        Options {
             parallel: self.method_choice.selected_index() == Some(1),
             clear: self.wants_clear().then_some(clear_mode),
         }
     }
 
-    /// Shows an error and returns `true` if the source is on one of the destination drives.
-    fn reject_same_drive(&self, drives: &[char]) -> AnyResult<bool> {
-        let same = drives::source_is_destination(&text::read(self.source.hwnd())?, drives);
+    /// Shows an error and returns `true` if the source drive is one of the destination drives.
+    fn reject_same_drive(&self, source: Option<char>, drives: &[char]) -> AnyResult<bool> {
+        let same = source.is_some_and(|letter| drives.contains(&letter));
         if same {
-            self.message(
-                "Set Destination Drive Error",
-                messages::SAME_DRIVE_ERROR,
-                co::MB::OK | co::MB::ICONERROR,
-            )?;
+            self.error("Set Destination Drive Error", messages::SAME_DRIVE_ERROR)?;
         }
         Ok(same)
     }
 
     /// Reads the manually entered letters. Returns `None` if they include the source drive.
     fn process_manual_input(&self) -> AnyResult<Option<Vec<char>>> {
+        // "Process" also works before a source is entered.
+        let source = Source::from_input(&text::read(self.source.hwnd())?)
+            .ok()
+            .and_then(|source| source.drive());
         let drives = drives::parse_manual_input(&text::read(self.manual.input.hwnd())?);
-        if self.reject_same_drive(&drives)? {
+        if self.reject_same_drive(source, &drives)? {
             return Ok(None);
         }
         self.manual
             .accepted
-            .set_text(&script::to_crlf(&drives::format_list(&drives)))?;
+            .set_text(&drives::format_list(&drives))?;
         self.manual
             .warning
             .set_text(drives::manual_c_drive_warning(&drives))?;
@@ -795,33 +814,63 @@ impl Controls {
 
     /// Reads the destination drives from the visible pane. Returns `None` if they include the
     /// source drive.
-    fn destinations(&self) -> AnyResult<Option<Vec<char>>> {
+    fn destinations(&self, source: &Source) -> AnyResult<Option<Vec<char>>> {
         let drives = match self.pane_choice.selected_index() {
             Some(2) => return self.process_manual_input(),
             Some(1) => self.lists.chosen()?,
             _ => self.check_boxes.checked(),
         };
-        Ok((!self.reject_same_drive(&drives)?).then_some(drives))
+        Ok((!self.reject_same_drive(source.drive(), &drives)?).then_some(drives))
     }
 
     /// Generates the script and shows it in the preview.
     fn apply(&self) -> AnyResult<()> {
-        let source = text::read(self.source.hwnd())?;
-        if source.is_empty() {
-            self.message(
-                "Source Path Empty",
-                messages::SOURCE_EMPTY_ERROR,
-                co::MB::OK | co::MB::ICONERROR,
-            )?;
-            return Ok(());
-        }
-
-        let Some(drives) = self.destinations()? else {
+        let source = match Source::from_input(&text::read(self.source.hwnd())?) {
+            Ok(source) => source,
+            Err(SourceError::Empty) => {
+                return self.error("Source Path Empty", messages::SOURCE_EMPTY_ERROR);
+            }
+            Err(SourceError::Invalid) => {
+                return self.error("Source Path Invalid", messages::SOURCE_INVALID_ERROR);
+            }
+        };
+        let Some(drives) = self.destinations(&source)? else {
             return Ok(());
         };
-        let script = script::generate(&drives, &source, self.options());
-        self.preview.set_text(&script::to_crlf(&script))?;
+        if drives.is_empty() {
+            return self.error("No Destination Drives", messages::NO_DRIVES_ERROR);
+        }
+        let job = Job {
+            source,
+            drives,
+            options: self.options(),
+        };
+        if job.has_ambiguous_source() {
+            return self.error("Source Path Invalid", messages::SOURCE_AMBIGUOUS_ERROR);
+        }
+        self.set_applied(Some(job))
+    }
+
+    fn set_applied(&self, job: Option<Job>) -> AnyResult<()> {
+        *self.applied.borrow_mut() = job;
+        self.show_script()
+    }
+
+    /// Shows exactly what would be saved or run.
+    fn show_script(&self) -> AnyResult<()> {
+        let batch_name = self.batch_name()?;
+        let job = self.applied.borrow().clone();
+        let script = job.map(|job| job.script(batch_name.as_deref()));
+        self.preview.set_text(&script.unwrap_or_default())?;
         Ok(())
+    }
+
+    /// Returns the name of the batch number file, or `None` if it is not wanted.
+    fn batch_name(&self) -> SysResult<Option<String>> {
+        if !self.use_batch_number.is_checked() {
+            return Ok(None);
+        }
+        Ok(Some(text::read(self.batch_name.hwnd())?.trim().to_owned()))
     }
 
     /// Puts everything on the left back to its defaults and empties the preview.
@@ -839,50 +888,41 @@ impl Controls {
         self.lists.reset()?;
         self.manual.reset()?;
         self.check_boxes.deselect_all()?;
-        self.preview.set_text("")?;
-        Ok(())
+        self.set_applied(None)
     }
 
-    /// Returns the previewed script, with the batch number commands if they are wanted.
-    fn output(&self) -> SysResult<String> {
-        let batch_file = if self.use_batch_number.is_checked() {
-            Some(format!(
-                "{}\\{}",
-                text::read(self.source.hwnd())?,
-                text::read(self.batch_name.hwnd())?
-            ))
-        } else {
-            None
+    /// Returns what the preview shows. Shows an error and returns `None` if it cannot be used.
+    fn output(&self) -> AnyResult<Option<Output>> {
+        let Some(job) = self.applied.borrow().clone() else {
+            self.error("Preview Empty", messages::PREVIEW_EMPTY_ERROR)?;
+            return Ok(None);
         };
-        Ok(script::with_batch_number(
-            &text::read(self.preview.hwnd())?,
-            batch_file.as_deref(),
-        ))
-    }
-
-    /// Tells whether any pane warns about `C:`, even one that is hidden.
-    fn has_c_drive_warning(&self) -> SysResult<bool> {
-        for warning in [
-            &self.manual.warning,
-            &self.check_boxes.warning,
-            &self.lists.warning,
-        ] {
-            if !text::read(warning.hwnd())?.is_empty() {
-                return Ok(true);
-            }
+        let batch_name = self.batch_name()?;
+        if batch_name
+            .as_deref()
+            .is_some_and(|name| !job.accepts_batch_name(name))
+        {
+            self.error("Batch Number File Name", messages::BATCH_NAME_ERROR)?;
+            return Ok(None);
         }
-        Ok(false)
+        Ok(Some(Output {
+            script: job.script(batch_name.as_deref()),
+            targets_c_drive: drives::contains_c_drive(&job.drives),
+        }))
     }
 
     fn save(&self) -> AnyResult<()> {
-        if self.has_c_drive_warning()?
+        let Some(output) = self.output()? else {
+            return Ok(());
+        };
+        if output.targets_c_drive
             && !self.confirm("C: Drive Detected!", messages::C_DRIVE_EXPORT_WARNING)?
         {
             return Ok(());
         }
         if let Some(path) = file_dialogs::pick_save_path(self.window.hwnd())? {
             // Like in the Java version, the user is not told about a failure.
-            if let Err(error) = files::export(Path::new(&path), &self.output()?) {
+            if let Err(error) = files::export(Path::new(&path), &output.script) {
                 eprintln!("Could not save {path}: {error}");
             }
         }
@@ -890,16 +930,19 @@ impl Controls {
     }
 
     fn run(&self) -> AnyResult<()> {
+        let Some(output) = self.output()? else {
+            return Ok(());
+        };
         if !self.confirm("Instant CMD Run", messages::RUN_WARNING)? {
             return Ok(());
         }
-        if self.has_c_drive_warning()?
+        if output.targets_c_drive
             && !self.confirm("C: Drive Detected!", messages::C_DRIVE_RUN_WARNING)?
         {
             return Ok(());
         }
         let base = env::current_dir()?;
-        if let Err(error) = files::run(&base, &self.output()?) {
+        if let Err(error) = files::run(&base, &output.script) {
             // The message below is still useful if the log cannot be written.
             let _ = files::log_error(&base, &error);
             self.message(

@@ -6,6 +6,7 @@ mod drives;
 mod files;
 mod messages;
 mod script;
+mod source;
 #[cfg(test)]
 mod test_support;
 mod ui;

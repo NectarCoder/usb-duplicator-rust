@@ -16,8 +16,8 @@ const RUN_FILE: &str = "latestrun.bat";
 
 const ERROR_LOG_DIR: &str = "error_logs";
 
-/// `CREATE_NO_WINDOW`: hides the launcher only, not the window that it opens.
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// Hides the console window of a new process, but not the windows that it opens itself.
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Writes `script` as UTF-8, replacing any existing file.
 pub fn export(path: &Path, script: &str) -> io::Result<()> {
