@@ -4,7 +4,7 @@ A native Windows application, written in Rust. It is a port of the original Java
 
 The purpose of this application is to easily create batch scripts that copy data to many USB devices for distribution. In general, it is tedious to go in each time and edit a batch script to change the path and destination drives without any error checking. All of the formatting, error checking, and safety measures are taken care of - the user simply has to provide details in an easy to use GUI. No learning curve needed.
 
-> **Warning:** The generated scripts use `ROBOCOPY /MIR`, which deletes everything on the destination drive that is not in the source folder. Always check the drive letters in the preview before running a script.
+> **Warning:** If you choose to clear the USB drives, the generated script deletes everything on them. Otherwise, it still overwrites files that have the same name as a source file. Always check the drive letters in the preview before running a script.
 
 ## System Requirements
 
@@ -12,10 +12,10 @@ Windows 10 or 11 (64-bit)
 
 ## Usage
 
-1. Select the source folder.
+1. Select the source: a folder, a whole drive, or a single file.
 2. Choose the destination drive letters with the checkboxes, the list, or by typing them.
 3. Choose whether to clear the USB drives first, and whether to copy to them one by one (sequential) or all at once (parallel).
-4. Click **Apply** and check the script in the preview.
+4. Click **Apply** and check the script in the preview. Later changes on the left only take effect when you click **Apply** again.
 5. Save the script to a file, or run it right away in Command Prompt.
 
 Command Prompt windows stay open when the copying is done, so that you can read the results. With parallel duplication, each drive gets its own window in addition to the main one.
@@ -42,9 +42,15 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-The files in `tests\fixtures` contain output recorded from the Java version. The tests use them to make sure that the generated scripts stay the same.
+`tests\fixtures` contains output recorded from the Java version. The tests use it to make sure that manually entered drive letters are read the same way.
 
-One test opens real Command Prompt windows to check that they stay open. It only runs harmless `ECHO` commands. Run it on request, then close the windows by hand:
+Some tests run generated scripts in Command Prompt, on temporary drive letters that point to temporary folders. The commands that clear drives are replaced, so no drive is ever cleared. Run them on request:
+
+```sh
+cargo test -- --ignored script_runs
+```
+
+Another test opens real Command Prompt windows to check that they stay open. It only runs harmless `ECHO` commands. Run it on request, then close the windows by hand:
 
 ```sh
 cargo test -- --ignored command_windows
@@ -53,6 +59,7 @@ cargo test -- --ignored command_windows
 | Path | Contents |
 | --- | --- |
 | `src\drives.rs` | Drive letter parsing and safety checks |
+| `src\source.rs` | Source path checks |
 | `src\script.rs` | Script generation |
 | `src\files.rs` | Saving and running scripts |
 | `src\messages.rs` | Message box texts |
@@ -61,14 +68,20 @@ cargo test -- --ignored command_windows
 
 ## Changes from the Java version
 
+- **Existing data:** "No, leave existing data as is" really keeps it. The Java version still deleted everything that was not in the source folder.
+- **Missing source:** the script stops before it deletes anything.
+- **Source paths:** whole drives, single files, and paths with percent signs or characters such as `Ü` work.
+- **Clearing drives:** always clears the whole drive, not just its current folder.
+- **Preview:** shows exactly what is saved or run, including the batch number commands. The `C:` warning before saving or running depends on that script, not on what is currently selected.
 - **Same drive check:** in Manual mode, no script is generated if the source drive is also a destination.
 - **Clear All:** also resets the duplication method to sequential.
-- **Saving:** asks before overwriting an existing file.
-- **Display scaling:** text is no longer cut off at scaling levels such as 125%.
+- **Saving:** asks before overwriting an existing file, and reports errors.
+- **Run Instantly:** no longer saves its files in the folder that the application was started from.
+- **Display scaling:** text is no longer cut off at scaling levels such as 125%, and the window is made smaller if it would not fit on the screen.
 
 ## Known limitations
 
-- **Special characters in the source path:** scripts are saved as UTF-8, but Command Prompt usually reads batch files with an older character set. If the source path contains characters such as `Ü`, the script may not find the folder. Use a path with plain English letters, especially if you clear the USB drives first: they would be erased, but nothing would be copied.
+- **Percent signs:** parallel duplication does not work with source paths that contain more than one `%`.
 
 ## FAQs
 
