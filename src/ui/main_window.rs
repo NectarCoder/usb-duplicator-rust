@@ -1,11 +1,6 @@
 //! The main window and everything its controls do.
 
-use std::{
-    cell::{Cell, RefCell},
-    env,
-    path::Path,
-    rc::Rc,
-};
+use std::{env, path::Path, rc::Rc};
 
 use winsafe::{
     AnyResult, HBITMAP, HBRUSH, HFONT, HMONITOR, POINT, RECT, SysResult, co,
@@ -76,15 +71,6 @@ fn origin(group: Bounds) -> (i32, i32) {
     (group.0, group.1)
 }
 
-/// The settings that the next script uses.
-#[derive(Default)]
-struct State {
-    drives: RefCell<Vec<char>>,
-    parallel: Cell<bool>,
-    clear: Cell<bool>,
-    clear_mode: Cell<ClearMode>,
-}
-
 /// "Checkboxes" pane.
 struct CheckBoxPane {
     panel: gui::WindowControl,
@@ -121,7 +107,6 @@ struct ManualPane {
 
 struct Controls {
     window: gui::WindowMain,
-    state: State,
 
     source: gui::Edit,
     browse_folder: gui::Button,
@@ -275,7 +260,6 @@ impl MainWindow {
 
         let main = Self(Rc::new(Controls {
             window,
-            state: State::default(),
             source,
             browse_folder,
             browse_file,
@@ -387,21 +371,11 @@ impl MainWindow {
 
         let main = self.clone();
         c.clear_choice.on().bn_clicked(move || {
-            main.0.update_clear_choice();
-            Ok(())
-        });
-        let main = self.clone();
-        c.clear_mode.on().cbn_sel_change(move || {
-            main.0.update_clear_mode();
+            main.0.enable_clear_mode();
             Ok(())
         });
         self.on_click(&c.clear_help, |c| {
             c.info("Info Help - Clear USB Data", messages::CLEAR_USB_INFO)
-        });
-        let main = self.clone();
-        c.method_choice.on().bn_clicked(move || {
-            main.0.update_method();
-            Ok(())
         });
         self.on_click(&c.method_help, |c| {
             c.info(
@@ -770,32 +744,30 @@ impl Controls {
         }
     }
 
-    fn update_clear_choice(&self) {
-        let clear = self.clear_choice.selected_index() == Some(0);
-        self.state.clear.set(clear);
-        self.clear_mode.hwnd().EnableWindow(clear);
+    /// Whether "Yes, clear USB of all existing data" is selected.
+    fn wants_clear(&self) -> bool {
+        self.clear_choice.selected_index() == Some(0)
     }
 
-    fn update_clear_mode(&self) {
-        self.state
-            .clear_mode
-            .set(match self.clear_mode.items().selected_index() {
-                Some(1) => ClearMode::OneByOne,
-                _ => ClearMode::AllFirst,
-            });
+    fn enable_clear_mode(&self) {
+        self.clear_mode.hwnd().EnableWindow(self.wants_clear());
     }
 
-    fn update_method(&self) {
-        let parallel = self.method_choice.selected_index() == Some(1);
-        self.state.parallel.set(parallel);
+    /// Reads how to copy from the controls.
+    fn options(&self) -> script::Options {
+        let clear_mode = match self.clear_mode.items().selected_index() {
+            Some(1) => ClearMode::OneByOne,
+            _ => ClearMode::AllFirst,
+        };
+        script::Options {
+            parallel: self.method_choice.selected_index() == Some(1),
+            clear: self.wants_clear().then_some(clear_mode),
+        }
     }
 
     /// Shows an error and returns `true` if the source is on one of the destination drives.
-    fn reject_same_drive(&self) -> AnyResult<bool> {
-        let same = drives::source_is_destination(
-            &text::read(self.source.hwnd())?,
-            &self.state.drives.borrow(),
-        );
+    fn reject_same_drive(&self, drives: &[char]) -> AnyResult<bool> {
+        let same = drives::source_is_destination(&text::read(self.source.hwnd())?, drives);
         if same {
             self.message(
                 "Set Destination Drive Error",
@@ -806,12 +778,11 @@ impl Controls {
         Ok(same)
     }
 
-    /// Reads the manually entered letters. Returns `false` if they include the source drive.
-    fn process_manual_input(&self) -> AnyResult<bool> {
+    /// Reads the manually entered letters. Returns `None` if they include the source drive.
+    fn process_manual_input(&self) -> AnyResult<Option<Vec<char>>> {
         let drives = drives::parse_manual_input(&text::read(self.manual.input.hwnd())?);
-        *self.state.drives.borrow_mut() = drives.clone();
-        if self.reject_same_drive()? {
-            return Ok(false);
+        if self.reject_same_drive(&drives)? {
+            return Ok(None);
         }
         self.manual
             .accepted
@@ -819,7 +790,18 @@ impl Controls {
         self.manual
             .warning
             .set_text(drives::manual_c_drive_warning(&drives))?;
-        Ok(true)
+        Ok(Some(drives))
+    }
+
+    /// Reads the destination drives from the visible pane. Returns `None` if they include the
+    /// source drive.
+    fn destinations(&self) -> AnyResult<Option<Vec<char>>> {
+        let drives = match self.pane_choice.selected_index() {
+            Some(2) => return self.process_manual_input(),
+            Some(1) => self.lists.chosen()?,
+            _ => self.check_boxes.checked(),
+        };
+        Ok((!self.reject_same_drive(&drives)?).then_some(drives))
     }
 
     /// Generates the script and shows it in the preview.
@@ -834,29 +816,10 @@ impl Controls {
             return Ok(());
         }
 
-        match self.pane_choice.selected_index() {
-            Some(2) => {
-                if !self.process_manual_input()? {
-                    return Ok(());
-                }
-            }
-            pane => {
-                *self.state.drives.borrow_mut() = if pane == Some(1) {
-                    self.lists.chosen()?
-                } else {
-                    self.check_boxes.checked()
-                };
-                if self.reject_same_drive()? {
-                    return Ok(());
-                }
-            }
-        }
-
-        let options = script::Options {
-            parallel: self.state.parallel.get(),
-            clear: self.state.clear.get().then(|| self.state.clear_mode.get()),
+        let Some(drives) = self.destinations()? else {
+            return Ok(());
         };
-        let script = script::generate(&self.state.drives.borrow(), &source, options);
+        let script = script::generate(&drives, &source, self.options());
         self.preview.set_text(&script::to_crlf(&script))?;
         Ok(())
     }
@@ -867,13 +830,11 @@ impl Controls {
 
         self.clear_choice[0].select(false);
         self.clear_choice[1].select(true);
-        self.update_clear_choice();
+        self.enable_clear_mode();
         self.clear_mode.items().select(Some(0));
-        self.update_clear_mode();
 
         self.method_choice[0].select(true);
         self.method_choice[1].select(false);
-        self.update_method();
 
         self.lists.reset()?;
         self.manual.reset()?;
