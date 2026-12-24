@@ -20,9 +20,15 @@ Windows 10 or 11 (64-bit)
 
 Command Prompt windows stay open when the copying is done, so that you can read the results. With parallel duplication, each drive gets its own window in addition to the main one.
 
-**Run Instantly** saves the script as `batchRuns\latestrun.bat` in the folder that contains the application. If the script cannot be started, details are saved in `error_logs` in the same folder.
+**Run Instantly** saves the script as `batch-runs\latestrun.bat` in the folder that contains the application. `%TEMP%\USB Duplicator` is used instead if that folder is write-protected, on a network path, or on one of the destination drives.
 
-`%TEMP%\USB Duplicator` is used instead if the application's folder is write-protected, on a network path, or on one of the destination drives.
+### Logs
+
+Each time the application starts, it creates a log in `logs` in the folder that contains the application, or in `%TEMP%\USB Duplicator` if that folder is write-protected or on a network path. The newest 150 logs are kept.
+
+- **File names** are the local start time, such as `2026-12-23 18-05-09.log`.
+- **Normal entries and errors** are in the same file, marked `DEBUG`, `INFO`, `WARN` or `ERROR`. To find problems, search for `ERROR`.
+- **Copying** is not logged. Its results are shown in the Command Prompt windows.
 
 ## Build
 
@@ -68,6 +74,7 @@ cargo test -- --ignored command_windows
 | `src\source.rs` | Source path checks |
 | `src\script.rs` | Script generation |
 | `src\files.rs` | Saving and running scripts |
+| `src\logging.rs` | Log files |
 | `src\messages.rs` | Message box texts |
 | `src\ui` | Windows, controls and dialogs |
 | `build.rs` | Icon, version information and manifest |

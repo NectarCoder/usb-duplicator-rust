@@ -13,7 +13,7 @@ use super::{
     menu, scale, text, theme, tooltips,
 };
 use crate::{
-    drives, files, messages,
+    drives, files, logging, messages,
     script::{ClearMode, Job, Options},
     source::{Source, SourceError},
 };
@@ -327,6 +327,7 @@ impl MainWindow {
         let main = self.clone();
         move || {
             if let Err(error) = action(&main.0) {
+                tracing::error!(%error, "action failed");
                 // Nothing sensible is left to do if even the message cannot be shown.
                 let _ = main.0.error("An error occured", &format!("ERROR: {error}"));
             }
@@ -336,7 +337,13 @@ impl MainWindow {
 
     /// Calls `action` when `button` is clicked.
     fn on_click(&self, button: &gui::Button, action: fn(&Controls) -> AnyResult<()>) {
-        button.on().bn_clicked(self.handler(action));
+        let handler = self.handler(action);
+        let clicked = button.clone();
+        button.on().bn_clicked(move || {
+            let button = text::read(clicked.hwnd()).unwrap_or_default();
+            tracing::debug!(button, "button clicked");
+            handler()
+        });
     }
 
     fn on_menu(&self, id: u16, action: fn(&Controls) -> AnyResult<()>) {
@@ -746,7 +753,14 @@ impl Controls {
     }
 
     fn message(&self, title: &str, text: &str, flags: co::MB) -> SysResult<co::DLGID> {
-        self.window.hwnd().MessageBox(text, title, flags)
+        if flags.has(co::MB::ICONINFORMATION) {
+            tracing::debug!(title, "message shown");
+        } else {
+            tracing::warn!(title, "message shown");
+        }
+        let answer = self.window.hwnd().MessageBox(text, title, flags)?;
+        tracing::debug!(title, %answer, "message closed");
+        Ok(answer)
     }
 
     fn info(&self, title: &str, text: &str) -> AnyResult<()> {
@@ -767,6 +781,7 @@ impl Controls {
 
     fn set_source(&self, path: Option<String>) -> AnyResult<()> {
         if let Some(path) = path {
+            tracing::info!(path, "source chosen");
             self.source.set_text(&path)?;
         }
         Ok(())
@@ -869,6 +884,13 @@ impl Controls {
             drives,
             options: self.options(),
         };
+        tracing::info!(
+            source = job.source.path(),
+            drives = job.drives.iter().collect::<String>(),
+            parallel = job.options.parallel,
+            clear = ?job.options.clear,
+            "script generated"
+        );
         self.set_applied(Some(job))
     }
 
@@ -945,6 +967,7 @@ impl Controls {
         if let Some(path) = file_dialogs::pick_save_path(self.window.hwnd())? {
             files::export(Path::new(&path), &output.script)
                 .map_err(|error| format!("Could not save {path}: {error}"))?;
+            tracing::info!(path, "script saved");
         }
         Ok(())
     }
@@ -962,12 +985,12 @@ impl Controls {
             return Ok(());
         }
         let base = files::data_dir(&output.drives);
+        tracing::info!(folder = %base.display(), "running script");
         if let Err(error) = files::run(&base, &output.script) {
-            // The error is still worth showing if the log cannot be written.
-            let log = match files::log_error(&base, &error) {
-                Ok(path) => format!("\n\nDetails were saved in {}", path.display()),
-                Err(_) => String::new(),
-            };
+            tracing::error!(?error, "script not started");
+            let log = logging::path().map_or_else(String::new, |path| {
+                format!("\n\nDetails were saved in {}", path.display())
+            });
             self.error(
                 "An error occured",
                 &format!("{}\n\n{error}{log}", messages::RUN_ERROR),

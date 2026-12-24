@@ -7,6 +7,8 @@ publish = false
 
 [dependencies]
 png = "0.18.1"
+tracing = { version = "0.1.45", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt"] }
 # Pre-1.0: pinned exactly, because minor versions may change the API.
 winsafe = { version = "=0.0.29", features = ["gui", "ole", "shell"] }
 

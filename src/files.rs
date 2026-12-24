@@ -1,24 +1,18 @@
 //! Writing script files and running them in Command Prompt.
 
 use std::{
-    env,
-    error::Error,
-    fs, io,
+    env, fs, io,
     os::windows::process::CommandExt,
     path::{Component, Path, PathBuf, Prefix},
     process::{self, Command, Stdio},
 };
 
-use winsafe::GetLocalTime;
-
 /// Name of the app's folder in the temporary folder.
 const TEMP_DIR: &str = "USB Duplicator";
 
 /// Folder and name of the script used by "Run Instantly in Command Prompt".
-const RUN_DIR: &str = "batchRuns";
+const RUN_DIR: &str = "batch-runs";
 const RUN_FILE: &str = "latestrun.bat";
-
-const ERROR_LOG_DIR: &str = "error_logs";
 
 /// Hides the console window of a new process, but not the windows that it opens itself.
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -65,12 +59,14 @@ pub fn export(path: &Path, script: &str) -> io::Result<()> {
     fs::write(path, script)
 }
 
-/// Saves `script` to `batchRuns\latestrun.bat` under `base` and runs it in a new Command Prompt.
+/// Saves `script` to `batch-runs\latestrun.bat` under `base` and runs it in a new Command Prompt.
 ///
 /// The window must never close by itself, so that the results stay readable. It is independent of
 /// this process, so it also stays open when the app is closed.
 pub fn run(base: &Path, script: &str) -> io::Result<()> {
-    write_in(&base.join(RUN_DIR), RUN_FILE, script)?;
+    let dir = base.join(RUN_DIR);
+    fs::create_dir_all(&dir)?;
+    export(&dir.join(RUN_FILE), script)?;
     let launcher = Command::new("cmd")
         .raw_arg(launch_arguments())
         .current_dir(base)
@@ -89,27 +85,6 @@ pub fn run(base: &Path, script: &str) -> io::Result<()> {
 /// `/c` ends the hidden launcher. `/k` keeps the visible window open.
 fn launch_arguments() -> String {
     format!("/c start \"Running USB Duplication...\" cmd /k \"{RUN_DIR}\\{RUN_FILE}\"")
-}
-
-/// Saves the details of `error` to a new file in `error_logs` under `base`.
-pub fn log_error(base: &Path, error: &dyn Error) -> io::Result<PathBuf> {
-    let now = GetLocalTime();
-    let name = format!(
-        "error_log_{:02}_{:02}_{:04}_{:02}_{:02}_{:02}.log",
-        now.wDay, now.wMonth, now.wYear, now.wHour, now.wMinute, now.wSecond
-    );
-    write_in(
-        &base.join(ERROR_LOG_DIR),
-        &name,
-        &format!("{error}\n{error:?}\n"),
-    )
-}
-
-fn write_in(dir: &Path, name: &str, contents: &str) -> io::Result<PathBuf> {
-    fs::create_dir_all(dir)?;
-    let path = dir.join(name);
-    fs::write(&path, contents)?;
-    Ok(path)
 }
 
 #[cfg(test)]
@@ -169,19 +144,8 @@ mod tests {
     fn visible_window_is_kept_open() {
         assert_eq!(
             launch_arguments(),
-            r#"/c start "Running USB Duplication..." cmd /k "batchRuns\latestrun.bat""#
+            r#"/c start "Running USB Duplication..." cmd /k "batch-runs\latestrun.bat""#
         );
-    }
-
-    #[test]
-    fn errors_are_logged_to_a_dated_file() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = log_error(dir.path(), &io::Error::other("boom")).unwrap();
-        assert!(path.starts_with(dir.path().join("error_logs")));
-        let name = path.file_name().unwrap().to_str().unwrap();
-        assert!(name.starts_with("error_log_") && name.ends_with(".log"));
-        assert_eq!(name.len(), "error_log_21_12_2026_23_05_09.log".len());
-        assert!(fs::read_to_string(path).unwrap().contains("boom"));
     }
 
     /// Opens three real windows, so it only runs on request:

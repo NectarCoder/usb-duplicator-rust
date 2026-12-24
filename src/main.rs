@@ -4,6 +4,7 @@
 
 mod drives;
 mod files;
+mod logging;
 mod messages;
 mod script;
 mod source;
@@ -14,8 +15,14 @@ mod ui;
 use winsafe::{HWND, co, prelude::*};
 
 fn main() {
+    // The app is still useful without a log.
+    let _ = logging::start();
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "app started");
     if let Err(error) = ui::run() {
+        tracing::error!(%error, "app stopped");
         // Nothing sensible is left to do if even the error message cannot be shown.
         let _ = HWND::NULL.MessageBox(&error.to_string(), "USB Duplicator", co::MB::ICONERROR);
+    } else {
+        tracing::info!("app closed");
     }
 }
