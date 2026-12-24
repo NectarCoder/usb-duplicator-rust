@@ -5,14 +5,14 @@ use std::{
     error::Error,
     fs, io,
     os::windows::process::CommandExt,
-    path::{Path, PathBuf},
-    process::{Command, Stdio},
+    path::{Component, Path, PathBuf, Prefix},
+    process::{self, Command, Stdio},
 };
 
 use winsafe::GetLocalTime;
 
-/// Name of the app's folder in `%LOCALAPPDATA%`.
-const DATA_DIR: &str = "USB Duplicator";
+/// Name of the app's folder in the temporary folder.
+const TEMP_DIR: &str = "USB Duplicator";
 
 /// Folder and name of the script used by "Run Instantly in Command Prompt".
 const RUN_DIR: &str = "batchRuns";
@@ -23,12 +23,41 @@ const ERROR_LOG_DIR: &str = "error_logs";
 /// Hides the console window of a new process, but not the windows that it opens itself.
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// Returns the folder for the app's own files. Unlike the folder of the app or the current folder,
-/// it is always writable.
-pub fn data_dir() -> io::Result<PathBuf> {
-    let local = env::var_os("LOCALAPPDATA")
-        .ok_or_else(|| io::Error::other("the variable LOCALAPPDATA is not set"))?;
-    Ok(Path::new(&local).join(DATA_DIR))
+/// Returns the folder for the app's own files: the folder of the app, or a folder in the user's
+/// temporary folder if that one cannot be used for a script that copies to `destinations`.
+pub fn data_dir(destinations: &[char]) -> PathBuf {
+    env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_owned))
+        .filter(|dir| is_usable(dir, destinations))
+        .unwrap_or_else(|| env::temp_dir().join(TEMP_DIR))
+}
+
+/// Tells whether a script that copies to `destinations` can be saved in `dir` and run from there.
+fn is_usable(dir: &Path, destinations: &[char]) -> bool {
+    // Command Prompt cannot use a network path as its current folder.
+    let Some(Component::Prefix(prefix)) = dir.components().next() else {
+        return false;
+    };
+    let (Prefix::Disk(letter) | Prefix::VerbatimDisk(letter)) = prefix.kind() else {
+        return false;
+    };
+    // Clearing the drive would delete the script while it is running.
+    let is_destination = destinations
+        .iter()
+        .any(|drive| drive.eq_ignore_ascii_case(&char::from(letter)));
+    !is_destination && is_writable(dir)
+}
+
+/// Creates a file to find out, because permissions and read-only drives are hard to predict.
+fn is_writable(dir: &Path) -> bool {
+    let probe = dir.join(format!("usb-duplicator-{}.tmp", process::id()));
+    let created = fs::File::create_new(&probe).is_ok();
+    if created {
+        // An empty file that stays behind does no harm.
+        let _ = fs::remove_file(&probe);
+    }
+    created
 }
 
 /// Writes `script` as UTF-8, replacing any existing file.
@@ -98,9 +127,42 @@ mod tests {
     }
 
     #[test]
-    fn data_dir_is_a_full_path() {
-        let dir = data_dir().unwrap();
-        assert!(dir.is_absolute() && dir.ends_with(DATA_DIR));
+    fn data_dir_is_next_to_the_app() {
+        let exe = env::current_exe().unwrap();
+        assert_eq!(data_dir(&[]), exe.parent().unwrap());
+    }
+
+    #[test]
+    fn data_dir_is_temporary_if_the_app_is_on_a_destination() {
+        let all: Vec<char> = ('A'..='Z').collect();
+        assert_eq!(data_dir(&all), env::temp_dir().join(TEMP_DIR));
+    }
+
+    #[test]
+    fn unusable_folders_are_detected() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(is_usable(dir.path(), &[]));
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+        assert!(!is_usable(&dir.path().join("missing"), &[]));
+        assert!(!is_usable(Path::new("\\\\server\\share"), &[]));
+    }
+
+    #[test]
+    fn write_protected_folders_are_detected() {
+        let dir = tempfile::tempdir().unwrap();
+        let icacls = |arguments: &[&str]| {
+            let status = Command::new("icacls")
+                .arg(dir.path())
+                .args(arguments)
+                .creation_flags(CREATE_NO_WINDOW)
+                .stdout(Stdio::null())
+                .status();
+            assert!(status.unwrap().success());
+        };
+        icacls(&["/deny", "*S-1-1-0:(WD)"]); // everyone: create files
+        let usable = is_usable(dir.path(), &[]);
+        icacls(&["/remove:d", "*S-1-1-0"]);
+        assert!(!usable);
     }
 
     #[test]

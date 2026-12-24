@@ -155,6 +155,7 @@ struct Controls {
 
 /// A script that is ready to be saved or run.
 struct Output {
+    drives: Vec<char>,
     script: String,
     targets_c_drive: bool,
 }
@@ -868,9 +869,6 @@ impl Controls {
             drives,
             options: self.options(),
         };
-        if job.has_ambiguous_source() {
-            return self.error("Source Path Invalid", messages::SOURCE_AMBIGUOUS_ERROR);
-        }
         self.set_applied(Some(job))
     }
 
@@ -931,6 +929,7 @@ impl Controls {
         Ok(Some(Output {
             script: job.script(batch_name.as_deref()),
             targets_c_drive: drives::contains_c_drive(&job.drives),
+            drives: job.drives,
         }))
     }
 
@@ -962,7 +961,7 @@ impl Controls {
         {
             return Ok(());
         }
-        let base = files::data_dir()?;
+        let base = files::data_dir(&output.drives);
         if let Err(error) = files::run(&base, &output.script) {
             // The error is still worth showing if the log cannot be written.
             let log = match files::log_error(&base, &error) {

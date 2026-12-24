@@ -5,6 +5,10 @@ use crate::source::{Source, is_forbidden};
 /// Prefix that opens a separate Command Prompt window per drive. `/K` keeps it open afterwards.
 const PARALLEL_PREFIX: &str = "START CMD /K ";
 
+/// Variables that hold the source if its path cannot be part of a parallel command.
+const FOLDER_VARIABLE: &str = "USB_DUPLICATOR_FOLDER";
+const FILE_VARIABLE: &str = "USB_DUPLICATOR_FILE";
+
 /// When to delete the existing data on the destination drives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClearMode {
@@ -35,8 +39,9 @@ impl Job {
     /// Tells whether Command Prompt could mistake part of the source path for a variable.
     ///
     /// `%%` protects a `%` in the script itself, but the windows that `START CMD` opens read their
-    /// command a second time, and nothing protects it there.
-    pub fn has_ambiguous_source(&self) -> bool {
+    /// command a second time, and nothing protects it there. The path is passed in variables instead,
+    /// because Command Prompt does not look for more variables in the value of a variable.
+    fn has_ambiguous_source(&self) -> bool {
         self.options.parallel && self.source.path().matches('%').count() > 1
     }
 
@@ -65,6 +70,17 @@ impl Job {
                 "ECHO \"Batch number generated successfully.\"".to_owned(),
                 String::new(),
             ]);
+        }
+
+        if self.has_ambiguous_source() {
+            lines.push(format!(
+                "SET \"{FOLDER_VARIABLE}={}\"",
+                self.folder_argument()
+            ));
+            if let Some(file) = self.source.file() {
+                lines.push(format!("SET \"{FILE_VARIABLE}={}\"", escape(file)));
+            }
+            lines.push(String::new());
         }
 
         let clear = |drive: &char| {
@@ -111,22 +127,35 @@ impl Job {
         ]
     }
 
+    /// The source folder as it is written between quotes in the script.
+    fn folder_argument(&self) -> String {
+        let mut folder = escape(self.source.folder());
+        if folder.ends_with('\\') {
+            // ROBOCOPY reads \" as a quote that belongs to the path.
+            folder.push('\\');
+        }
+        folder
+    }
+
     fn copy_command(&self, drive: char, batch_name: Option<&str>) -> String {
         let prefix = if self.options.parallel {
             PARALLEL_PREFIX
         } else {
             ""
         };
-        let mut folder = escape(self.source.folder());
-        if folder.ends_with('\\') {
-            // ROBOCOPY reads \" as a quote that belongs to the path.
-            folder.push('\\');
-        }
-        let what = match self.source.file() {
-            Some(file) => [Some(file), batch_name]
+        let (folder, file) = if self.has_ambiguous_source() {
+            // Only the new window replaces these with their values.
+            let variable = |name| format!("%%{name}%%");
+            let file = self.source.file().map(|_| variable(FILE_VARIABLE));
+            (variable(FOLDER_VARIABLE), file)
+        } else {
+            (self.folder_argument(), self.source.file().map(escape))
+        };
+        let what = match file {
+            Some(file) => [Some(file), batch_name.map(escape)]
                 .into_iter()
                 .flatten()
-                .map(|name| format!(" \"{}\"", escape(name)))
+                .map(|name| format!(" \"{name}\""))
                 .collect(),
             // /MIR also deletes files that are not in the source. /E only adds and overwrites.
             None if self.options.clear.is_some() => " /MIR".to_owned(),
@@ -282,11 +311,35 @@ mod tests {
     fn percent_signs_are_escaped() {
         let mut job = job(Source::test_folder("D:\\%TEMP%"), &['E'], false, None);
         assert_eq!(commands(&job, None), ["ROBOCOPY \"D:\\%%TEMP%%\" E:\\ /E"]);
-        assert!(!job.has_ambiguous_source());
         job.options.parallel = true;
-        assert!(job.has_ambiguous_source());
         job.source = Source::test_folder("D:\\100% real");
-        assert!(!job.has_ambiguous_source());
+        assert_eq!(
+            commands(&job, None),
+            ["START CMD /K ROBOCOPY \"D:\\100%% real\" E:\\ /E"]
+        );
+    }
+
+    #[test]
+    fn parallel_copies_get_ambiguous_paths_in_variables() {
+        let folder = job(Source::test_folder("D:\\%TEMP%"), &['E'], true, None);
+        assert_eq!(
+            commands(&folder, None),
+            [
+                "SET \"USB_DUPLICATOR_FOLDER=D:\\%%TEMP%%\"",
+                "",
+                "START CMD /K ROBOCOPY \"%%USB_DUPLICATOR_FOLDER%%\" E:\\ /E",
+            ]
+        );
+        let file = job(Source::test_file("D:\\%a%.mp3"), &['E'], true, None);
+        assert_eq!(
+            commands(&file, None),
+            [
+                "SET \"USB_DUPLICATOR_FOLDER=D:\\\\\"",
+                "SET \"USB_DUPLICATOR_FILE=%%a%%.mp3\"",
+                "",
+                "START CMD /K ROBOCOPY \"%%USB_DUPLICATOR_FOLDER%%\" E:\\ \"%%USB_DUPLICATOR_FILE%%\"",
+            ]
+        );
     }
 
     #[test]
@@ -349,6 +402,26 @@ mod tests {
             assert_eq!(usb.read("song ü.mp3").as_deref(), Some("new"), "{name}");
             assert!(usb.read("N.GVA").is_some(), "{name}");
             assert_eq!(usb.read("sub\\b.txt"), None, "{name}");
+            assert_eq!(usb.read("old\\old.txt").as_deref(), Some("old"), "{name}");
+        });
+    }
+
+    #[test]
+    #[ignore = "creates temporary drive letters"]
+    fn script_runs_in_parallel() {
+        for_each_name(|name| {
+            let parent = tempfile::tempdir().unwrap();
+            let folder = source_folder(parent.path(), name);
+            let file_name = format!("{name} %PATH%.txt");
+            fs::write(Path::new(&folder).join(&file_name), "file").unwrap();
+
+            let usb = TestDrive::with_old_files();
+            run_with(&format!("{folder}\\{file_name}"), &usb, true, None);
+            assert_eq!(usb.read(&file_name).as_deref(), Some("file"), "{name}");
+            assert_eq!(usb.read("sub\\b.txt"), None, "{name}");
+            run_with(&folder, &usb, true, None);
+            assert_eq!(usb.read("sub\\b.txt").as_deref(), Some("b"), "{name}");
+            assert!(usb.read("N.GVA").is_some(), "{name}");
             assert_eq!(usb.read("old\\old.txt").as_deref(), Some("old"), "{name}");
         });
     }
@@ -464,14 +537,20 @@ mod tests {
         result != 0
     }
 
-    /// Runs the script and returns what it printed.
     fn run(source: &str, usb: &TestDrive, clear: Option<ClearMode>) -> String {
+        run_with(source, usb, false, clear)
+    }
+
+    /// Runs the script and returns what it printed.
+    fn run_with(source: &str, usb: &TestDrive, parallel: bool, clear: Option<ClearMode>) -> String {
         let source = Source::from_input(source).unwrap();
         let dir = tempfile::tempdir().unwrap();
-        let script = job(source, &[usb.letter], false, clear)
+        let script = job(source, &[usb.letter], parallel, clear)
             .script(Some("N.GVA"))
             .replace("RMDIR /S /Q", "ECHO WOULD CLEAR")
-            .replace("ROBOCOPY ", "ROBOCOPY /R:0 "); // by default it retries for months
+            .replace("ROBOCOPY ", "ROBOCOPY /R:0 ") // by default it retries for months
+            // Still a second Command Prompt, but without a window that stays open.
+            .replace(PARALLEL_PREFIX, "START /B /WAIT CMD /C ");
         assert!(!script.contains("RMDIR"));
         fs::write(dir.path().join("test.bat"), script).unwrap();
         // Starts with the character set of a typical Command Prompt.
