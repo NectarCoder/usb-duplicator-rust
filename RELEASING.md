@@ -91,13 +91,15 @@ To fix a final version while `dev` already contains unfinished work:
 
 ## Find out which commit a build is from
 
-Every commit between two releases has the version of the last one. Git can describe the exact commit:
+Every commit between two releases has the version of the last one. The About window and the first line of the log therefore also show the commit, such as `2.0.0-beta.1 (9f8e7d6)`. `-modified` after the commit means that the build contained uncommitted changes, so never publish such a build.
+
+Git can tell how far a commit is from the last release:
 
 ```sh
-git describe --tags
+git describe --tags 9f8e7d6
 ```
 
-For example, `v2.0.0-beta.1-4-g9f8e7d6` is 4 commits after beta 1, and the commit hash is `9f8e7d6`. The `g` stands for Git.
+For example, `v2.0.0-beta.1-4-g9f8e7d6` is 4 commits after beta 1. The `g` stands for Git.
 
 To list the newest versions first, set the sort order once per computer. Otherwise, final versions are listed below their own betas.
 

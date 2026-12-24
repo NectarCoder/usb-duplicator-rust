@@ -12,6 +12,7 @@ First beta of the complete rewrite in Rust. The changes are compared to the Java
 
 - The source can be a whole drive or a single file, not only a folder.
 - Each start of the application creates a log file in `logs`.
+- The About window and the log show the commit that the application was built from.
 
 ### Changed
 
