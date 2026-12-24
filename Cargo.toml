@@ -2,11 +2,13 @@
 name = "usb-duplicator"
 version = "1.1.1"
 edition = "2024"
-description = "USB Media Auto Duplicator"
+description = "USB Duplicator"
 publish = false
 
 [dependencies]
 png = "0.18.1"
+tracing = { version = "0.1.45", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt"] }
 # Pre-1.0: pinned exactly, because minor versions may change the API.
 winsafe = { version = "=0.0.29", features = ["gui", "ole", "shell"] }
 
@@ -17,9 +19,9 @@ winresource = "0.1.34"
 tempfile = "3.27.0"
 
 [package.metadata.winresource]
-ProductName = "USB Media Auto Duplicator"
-FileDescription = "USB Media Auto Duplicator"
-LegalCopyright = "Copyright © SrivasTech.org, 2023. All Rights Reserved."
+ProductName = "USB Duplicator"
+FileDescription = "USB Duplicator"
+LegalCopyright = "Copyright © Vimana Technologies, 2026. All Rights Reserved."
 OriginalFilename = "usb-duplicator.exe"
 
 [lints.rust]

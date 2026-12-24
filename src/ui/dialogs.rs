@@ -32,13 +32,13 @@ pub fn show_about(parent: &gui::WindowMain) -> AnyResult<()> {
     ok_button(&window, &layout, (180, 305, 75, 25));
 
     let logo = layout.styled_label("", (10, 10, 80, 80), co::SS::BITMAP);
-    let title = layout.label("USB Media Auto Duplicator", (96, 10, 344, 23));
+    let title = layout.label("USB Duplicator", (96, 10, 344, 23));
     let version = layout.label(
         concat!("Version ", env!("CARGO_PKG_VERSION")),
         (96, 39, 89, 25),
     );
     let _copyright = layout.label(
-        "Copyright © SrivasTech.org, 2023. All Rights Reserved.",
+        "Copyright © Vimana Technologies, 2026. All Rights Reserved.",
         (96, 75, 284, 15),
     );
     let _text = layout.text_box(TextBox::ScrollingMessage, ABOUT_TEXT, (21, 123, 392, 157));

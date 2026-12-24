@@ -28,9 +28,6 @@ pub const SOURCE_EMPTY_ERROR: &str =
 /// The source path cannot be used.
 pub const SOURCE_INVALID_ERROR: &str = "ERROR: The source path is not valid. \n\nPlease enter the full path of a file or folder, such as D:\\Media.";
 
-/// The source path has several percent signs, and the copies run at the same time.
-pub const SOURCE_AMBIGUOUS_ERROR: &str = "ERROR: Parallel duplication does not work with source paths that contain more than one percent sign [%]. \n\nPlease use sequential duplication, or rename the file or folder.";
-
 /// No destination drive was chosen.
 pub const NO_DRIVES_ERROR: &str = "ERROR: Please select at least one destination drive.";
 

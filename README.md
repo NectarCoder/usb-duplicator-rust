@@ -1,6 +1,6 @@
-# USB Media Auto Duplicator
+# USB Duplicator
 
-A native Windows application, written in Rust. It is a port of the original Java version and does not need Java.
+A native Windows application, written in Rust. A port of the original Java version, with many bug fixes and improvements. Java is no longer required to run this application.
 
 The purpose of this application is to easily create batch scripts that copy data to many USB devices for distribution. In general, it is tedious to go in each time and edit a batch script to change the path and destination drives without any error checking. All of the formatting, error checking, and safety measures are taken care of - the user simply has to provide details in an easy to use GUI. No learning curve needed.
 
@@ -20,12 +20,24 @@ Windows 10 or 11 (64-bit)
 
 Command Prompt windows stay open when the copying is done, so that you can read the results. With parallel duplication, each drive gets its own window in addition to the main one.
 
-**Run Instantly** saves the script as `batchRuns\latestrun.bat` in `%LOCALAPPDATA%\USB Media Auto Duplicator`. If the script cannot be started, details are saved in `error_logs` in the same folder.
+**Run Instantly** saves the script as `batch-runs\latestrun.bat` in the folder that contains the application. `%TEMP%\USB Duplicator` is used instead if that folder is write-protected, on a network path, or on one of the destination drives.
+
+### Logs
+
+Each time the application starts, it creates a log in `logs` in the folder that contains the application, or in `%TEMP%\USB Duplicator` if that folder is write-protected or on a network path. The newest 150 logs are kept.
+
+- **File names** are the local start time, such as `2026-12-23 18-05-09.log`.
+- **Normal entries and errors** are in the same file, marked `DEBUG`, `INFO`, `WARN` or `ERROR`. To find problems, search for `ERROR`.
+- **Copying** is not logged. Its results are shown in the Command Prompt windows.
 
 ## Build
 
-1. Install Rust with [rustup](https://rustup.rs/).
-2. Install the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the MSVC x64/x86 build tools and a Windows SDK. The Visual Studio IDE is not needed.
+1. Install Rust and the Visual Studio Build Tools (MSVC and the Windows SDK):
+   ```sh
+   winget install --id Rustlang.Rustup --source winget --exact
+   winget install --id Microsoft.VisualStudio.BuildTools --source winget --exact --force --override "--passive --wait --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.28000"
+   ```
+2. Open a new terminal, so that it finds `cargo`.
 3. Build the application:
    ```sh
    cargo build --release
@@ -62,26 +74,10 @@ cargo test -- --ignored command_windows
 | `src\source.rs` | Source path checks |
 | `src\script.rs` | Script generation |
 | `src\files.rs` | Saving and running scripts |
+| `src\logging.rs` | Log files |
 | `src\messages.rs` | Message box texts |
 | `src\ui` | Windows, controls and dialogs |
 | `build.rs` | Icon, version information and manifest |
-
-## Changes from the Java version
-
-- **Existing data:** "No, leave existing data as is" really keeps it. The Java version still deleted everything that was not in the source folder.
-- **Missing source:** the script stops before it deletes anything.
-- **Source paths:** whole drives, single files, and paths with percent signs or characters such as `Ü` work.
-- **Clearing drives:** always clears the whole drive, not just its current folder.
-- **Preview:** shows exactly what is saved or run, including the batch number commands. The `C:` warning before saving or running depends on that script, not on what is currently selected.
-- **Same drive check:** in Manual mode, no script is generated if the source drive is also a destination.
-- **Clear All:** also resets the duplication method to sequential.
-- **Saving:** asks before overwriting an existing file, and reports errors.
-- **Run Instantly:** no longer saves its files in the folder that the application was started from.
-- **Display scaling:** text is no longer cut off at scaling levels such as 125%, and the window is made smaller if it would not fit on the screen.
-
-## Known limitations
-
-- **Percent signs:** parallel duplication does not work with source paths that contain more than one `%`.
 
 ## FAQs
 
