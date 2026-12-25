@@ -1,16 +1,11 @@
 //! Tests of `script.rs`.
 
-use std::{
-    fs,
-    os::windows::process::CommandExt,
-    path::Path,
-    process::{Command, Stdio},
-};
+use std::{fs, path::Path};
 
 use rstest::rstest;
 
 use super::*;
-use crate::{files::CREATE_NO_WINDOW, test_drive::TestDrive};
+use crate::test_drive::{TestDrive, run_script};
 
 fn job(source: Source, drives: &[char], parallel: bool, clear: Option<ClearMode>) -> Job {
     Job {
@@ -183,8 +178,7 @@ fn batch_names(#[case] name: &str, #[case] accepted: bool) {
 }
 
 // The next tests run real scripts on temporary drive letters that point to temporary
-// folders. They only run on request: `cargo test -- --ignored script_runs`. `RMDIR` is replaced,
-// so that a mistake can never clear a real drive.
+// folders. They only run on request: `cargo test -- --ignored script_runs`.
 
 /// Creates the folder `name` with some files in `parent` and returns its path.
 fn source_folder(parent: &Path, name: &str) -> String {
@@ -283,26 +277,5 @@ fn run(source: &str, usb: &TestDrive, clear: Option<ClearMode>) -> String {
 /// Runs the script and returns what it printed.
 fn run_with(source: &str, usb: &TestDrive, parallel: bool, clear: Option<ClearMode>) -> String {
     let source = Source::from_input(source).unwrap();
-    let dir = tempfile::tempdir().unwrap();
-    let script = job(source, &[usb.letter], parallel, clear)
-        .script(Some("N.GVA"))
-        .replace("RMDIR /S /Q", "ECHO WOULD CLEAR")
-        .replace("ROBOCOPY ", "ROBOCOPY /R:0 ") // by default it retries for months
-        // Still a second Command Prompt, but without a window that stays open.
-        .replace(PARALLEL_PREFIX, "START /B /WAIT CMD /C ");
-    assert!(!script.contains("RMDIR"));
-    fs::write(dir.path().join("test.bat"), script).unwrap();
-    // Starts with the character set of a typical Command Prompt.
-    let output = Command::new("cmd")
-        .args(["/d", "/c", "chcp 437 > nul & .\\test.bat"])
-        .current_dir(dir.path())
-        .creation_flags(CREATE_NO_WINDOW) // otherwise each script opens a window
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    let text = String::from_utf8_lossy(&output.stdout).into_owned();
-    // Shown if the test fails.
-    println!("{} {text}", output.status);
-    println!("{}", String::from_utf8_lossy(&output.stderr));
-    text
+    run_script(&job(source, &[usb.letter], parallel, clear).script(Some("N.GVA")))
 }

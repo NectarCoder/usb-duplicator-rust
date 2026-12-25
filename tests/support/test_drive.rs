@@ -1,6 +1,11 @@
 //! Temporary drive letters, so that tests can run real scripts without touching a real drive.
 
-use std::{env, fs, path::Path};
+use std::{
+    env, fs,
+    os::windows::process::CommandExt,
+    path::Path,
+    process::{Command, Stdio},
+};
 
 use winsafe::{GetLogicalDrives, WString};
 
@@ -87,4 +92,32 @@ fn define_dos_device(flags: u32, letter: char, folder: &Path) -> bool {
         )
     };
     result != 0
+}
+
+/// Runs a generated script and returns what it printed. `RMDIR` is replaced, so that a mistake can
+/// never clear a real drive.
+pub fn run_script(script: &str) -> String {
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    let dir = tempfile::tempdir().unwrap();
+    let script = script
+        .replace("RMDIR /S /Q", "ECHO WOULD CLEAR")
+        .replace("ROBOCOPY ", "ROBOCOPY /R:0 ") // by default it retries for months
+        // Still a second Command Prompt, but without a window that stays open.
+        .replace("START CMD /K ", "START /B /WAIT CMD /C ");
+    assert!(!script.contains("RMDIR"));
+    fs::write(dir.path().join("test.bat"), script).unwrap();
+    // Starts with the character set of a typical Command Prompt.
+    let output = Command::new("cmd")
+        .args(["/d", "/c", "chcp 437 > nul & .\\test.bat"])
+        .current_dir(dir.path())
+        .creation_flags(CREATE_NO_WINDOW) // otherwise each script opens a window
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    // Shown if the test fails.
+    println!("{} {text}", output.status);
+    println!("{}", String::from_utf8_lossy(&output.stderr));
+    text
 }
