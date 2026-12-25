@@ -61,7 +61,6 @@ UI rules that are easy to miss:
 - Every `unsafe` block needs a `// SAFETY:` comment, and every lint `allow` needs a `reason`.
 - Name tests after the behaviour they check, such as `existing_data_is_only_deleted_on_request`.
 - Fix the cause of a failing test. Do not delete, ignore or loosen the test to make it pass.
-- `tests/fixtures` was recorded from the original Java version. Do not edit or regenerate it.
 
 ## Dependencies
 

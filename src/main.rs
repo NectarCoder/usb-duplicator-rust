@@ -11,8 +11,6 @@ mod source;
 #[cfg(test)]
 #[path = "../tests/support/test_drive.rs"]
 mod test_drive;
-#[cfg(test)]
-mod test_support;
 mod ui;
 
 use winsafe::{HWND, co, prelude::*};

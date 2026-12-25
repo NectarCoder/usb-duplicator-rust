@@ -55,8 +55,6 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-`tests\fixtures` contains output recorded from the Java version. The tests use it to make sure that manually entered drive letters are read the same way.
-
 Some tests run generated scripts in Command Prompt, on temporary drive letters that point to temporary folders. The commands that clear drives are replaced, so no drive is ever cleared. Run them on request:
 
 ```sh
