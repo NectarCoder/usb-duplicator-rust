@@ -1,6 +1,11 @@
 //! Tests of `logging.rs`.
 
-use super::*;
+use std::{fs, io};
+
+use usb_duplicator::logging::{
+    LOG_DIR, MAX_LOGS, create_log, delete_old_logs, file_name, format_time, is_log_name, subscriber,
+};
+use winsafe::SYSTEMTIME;
 
 #[test]
 fn times_are_easy_to_read() {

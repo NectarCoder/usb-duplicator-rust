@@ -59,7 +59,7 @@ UI rules that are easy to miss:
 - Follow the existing code: small functions, and short comments that explain why something is done, not what it does.
 - Every module starts with a `//!` comment.
 - Every `unsafe` block needs a `// SAFETY:` comment, and every lint `allow` needs a `reason`.
-- Unit tests are in `src/<module>/tests.rs`, not in the source file. Use `#[rstest]` with named cases instead of a loop over inputs.
+- Unit tests are in `tests/unit/`, not in `src/`. Use `#[rstest]` with named cases instead of a loop over inputs.
 - If a random test fails, commit the file that it adds to `proptest-regressions` together with the fix.
 - Name tests after the behaviour they check, such as `existing_data_is_only_deleted_on_request`.
 - Fix the cause of a failing test. Do not delete, ignore or loosen the test to make it pass, and do not lower the coverage limit.

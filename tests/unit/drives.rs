@@ -2,8 +2,9 @@
 
 use proptest::{prelude::*, sample::subsequence};
 use rstest::rstest;
-
-use super::*;
+use usb_duplicator::drives::{
+    C_DRIVE_ENTERED, format_list, from_labels, manual_c_drive_warning, parse_manual_input,
+};
 
 #[rstest]
 #[case::several("x,y,z", "XYZ")]

@@ -5,7 +5,7 @@
 [alias]
 coverage = [
     "llvm-cov", "nextest", "--locked", "--profile", "ci", "--run-ignored", "all",
-    "--ignore-filename-regex", '[\\/]tests[\\/]|tests\.rs$',
+    "--ignore-filename-regex", '[\\/]tests[\\/]',
     "--fail-under-lines", "70",
 ]
-coverage-report = ["llvm-cov", "report", "--ignore-filename-regex", '[\\/]tests[\\/]|tests\.rs$']
+coverage-report = ["llvm-cov", "report", "--ignore-filename-regex", '[\\/]tests[\\/]']

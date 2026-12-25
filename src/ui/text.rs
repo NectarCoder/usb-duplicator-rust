@@ -10,6 +10,3 @@ pub fn read(control: &HWND) -> SysResult<String> {
     SetLastError(co::ERROR::SUCCESS);
     control.GetWindowText()
 }
-
-#[cfg(test)]
-mod tests;

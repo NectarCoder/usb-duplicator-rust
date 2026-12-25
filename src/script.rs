@@ -170,8 +170,3 @@ impl Job {
 fn escape(path: &str) -> String {
     path.replace('%', "%%")
 }
-
-#[cfg(test)]
-mod random_tests;
-#[cfg(test)]
-mod tests;

@@ -2,17 +2,7 @@
 
 #![windows_subsystem = "windows"]
 
-mod drives;
-mod files;
-mod logging;
-mod messages;
-mod script;
-mod source;
-#[cfg(test)]
-#[path = "../tests/support/test_drive.rs"]
-mod test_drive;
-mod ui;
-
+use usb_duplicator::{logging, ui};
 use winsafe::{HWND, co, prelude::*};
 
 fn main() {

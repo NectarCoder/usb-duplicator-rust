@@ -1,6 +1,15 @@
 //! Tests of `files.rs`.
 
-use super::*;
+use std::{
+    env, fs,
+    os::windows::process::CommandExt,
+    path::Path,
+    process::{Command, Stdio},
+};
+
+use usb_duplicator::files::{
+    CREATE_NO_WINDOW, TEMP_DIR, data_dir, export, is_usable, launch_arguments, run,
+};
 
 #[test]
 fn export_writes_utf8_without_bom() {

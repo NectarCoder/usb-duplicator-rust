@@ -3,9 +3,15 @@
 use std::{fs, path::Path};
 
 use rstest::rstest;
+use usb_duplicator::{
+    script::{ClearMode, Job, Options},
+    source::Source,
+};
 
-use super::*;
-use crate::test_drive::{TestDrive, run_script};
+use crate::{
+    test_drive::{TestDrive, run_script},
+    test_file, test_folder,
+};
 
 fn job(source: Source, drives: &[char], parallel: bool, clear: Option<ClearMode>) -> Job {
     Job {
@@ -25,7 +31,7 @@ fn commands(job: &Job, batch_name: Option<&str>) -> Vec<String> {
 #[test]
 fn complete_script() {
     let job = job(
-        Source::test_folder("D:\\My Media"),
+        test_folder("D:\\My Media"),
         &['E'],
         false,
         Some(ClearMode::AllFirst),
@@ -54,7 +60,7 @@ fn complete_script() {
 
 #[test]
 fn order_of_clearing_and_copying() {
-    let source = Source::test_folder("D:\\x");
+    let source = test_folder("D:\\x");
     let clear_e = ["RMDIR /S /Q E:\\", "ECHO E DRIVE DELETED"];
     let clear_f = ["RMDIR /S /Q F:\\", "ECHO F DRIVE DELETED"];
     let copy_e = ["ROBOCOPY \"D:\\x\" E:\\ /MIR"];
@@ -79,7 +85,7 @@ fn order_of_clearing_and_copying() {
 
 #[rstest]
 fn existing_data_is_only_deleted_on_request(
-    #[values(Source::test_folder("D:\\x"), Source::test_file("D:\\x"))] source: Source,
+    #[values(test_folder("D:\\x"), test_file("D:\\x"))] source: Source,
     #[values(false, true)] parallel: bool,
     #[values("RMDIR", "/MIR", "/PURGE")] deletes: &str,
 ) {
@@ -89,7 +95,7 @@ fn existing_data_is_only_deleted_on_request(
 
 #[test]
 fn parallel_copies_open_their_own_windows() {
-    let job = job(Source::test_folder("D:\\x"), &['E', 'F'], true, None);
+    let job = job(test_folder("D:\\x"), &['E', 'F'], true, None);
     for command in commands(&job, None) {
         assert!(command.starts_with("START CMD /K ROBOCOPY "), "{command}");
     }
@@ -97,7 +103,7 @@ fn parallel_copies_open_their_own_windows() {
 
 #[test]
 fn whole_drive_does_not_break_the_quotes() {
-    let job = job(Source::test_folder("D:\\"), &['E'], false, None);
+    let job = job(test_folder("D:\\"), &['E'], false, None);
     assert!(job.script(None).contains("IF NOT EXIST \"D:\\\" ("));
     assert_eq!(
         commands(&job, Some("B.GVA")),
@@ -112,7 +118,7 @@ fn whole_drive_does_not_break_the_quotes() {
 
 #[test]
 fn single_file_is_copied_from_its_folder() {
-    let job = job(Source::test_file("D:\\x\\song.mp3"), &['E'], false, None);
+    let job = job(test_file("D:\\x\\song.mp3"), &['E'], false, None);
     assert!(
         job.script(None)
             .contains("IF NOT EXIST \"D:\\x\\song.mp3\" (")
@@ -129,10 +135,10 @@ fn single_file_is_copied_from_its_folder() {
 
 #[test]
 fn percent_signs_are_escaped() {
-    let mut job = job(Source::test_folder("D:\\%TEMP%"), &['E'], false, None);
+    let mut job = job(test_folder("D:\\%TEMP%"), &['E'], false, None);
     assert_eq!(commands(&job, None), ["ROBOCOPY \"D:\\%%TEMP%%\" E:\\ /E"]);
     job.options.parallel = true;
-    job.source = Source::test_folder("D:\\100% real");
+    job.source = test_folder("D:\\100% real");
     assert_eq!(
         commands(&job, None),
         ["START CMD /K ROBOCOPY \"D:\\100%% real\" E:\\ /E"]
@@ -141,7 +147,7 @@ fn percent_signs_are_escaped() {
 
 #[test]
 fn parallel_copies_get_ambiguous_paths_in_variables() {
-    let folder = job(Source::test_folder("D:\\%TEMP%"), &['E'], true, None);
+    let folder = job(test_folder("D:\\%TEMP%"), &['E'], true, None);
     assert_eq!(
         commands(&folder, None),
         [
@@ -150,7 +156,7 @@ fn parallel_copies_get_ambiguous_paths_in_variables() {
             "START CMD /K ROBOCOPY \"%%USB_DUPLICATOR_FOLDER%%\" E:\\ /E",
         ]
     );
-    let file = job(Source::test_file("D:\\%a%.mp3"), &['E'], true, None);
+    let file = job(test_file("D:\\%a%.mp3"), &['E'], true, None);
     assert_eq!(
         commands(&file, None),
         [
@@ -177,7 +183,7 @@ fn parallel_copies_get_ambiguous_paths_in_variables() {
 #[case::source_file_and_space("song.mp3 ", false)]
 #[case::only_dots("..", false)]
 fn batch_names(#[case] name: &str, #[case] accepted: bool) {
-    let job = job(Source::test_file("D:\\song.mp3"), &['E'], false, None);
+    let job = job(test_file("D:\\song.mp3"), &['E'], false, None);
     assert_eq!(job.accepts_batch_name(name), accepted);
 }
 

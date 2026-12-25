@@ -28,7 +28,8 @@ impl Source {
         Self::new(input, Path::is_file)
     }
 
-    fn new(input: &str, is_file: impl Fn(&Path) -> bool) -> Result<Self, SourceError> {
+    /// Checks what the user entered, using `is_file` to tell files from folders.
+    pub fn new(input: &str, is_file: impl Fn(&Path) -> bool) -> Result<Self, SourceError> {
         // "Copy as path" in Explorer puts quotes around the path.
         let input = input.trim();
         let input = input
@@ -118,17 +119,3 @@ fn drive_of(path: &str) -> Result<Option<char>, SourceError> {
         _ => Err(SourceError::Invalid),
     }
 }
-
-#[cfg(test)]
-impl Source {
-    pub fn test_folder(path: &str) -> Self {
-        Self::new(path, |_| false).unwrap()
-    }
-
-    pub fn test_file(path: &str) -> Self {
-        Self::new(path, |_| true).unwrap()
-    }
-}
-
-#[cfg(test)]
-mod tests;

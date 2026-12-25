@@ -51,6 +51,3 @@ pub fn manual_c_drive_warning(drives: &[char]) -> &'static str {
         ""
     }
 }
-
-#[cfg(test)]
-mod tests;

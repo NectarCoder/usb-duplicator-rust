@@ -4,8 +4,12 @@
 //! later run. Commit that file together with the fix.
 
 use proptest::{prelude::*, sample::subsequence};
+use usb_duplicator::{
+    script::{ClearMode, Job, Options},
+    source::Source,
+};
 
-use super::*;
+use crate::{test_file, test_folder};
 
 /// Names that are allowed in Windows and contain characters that are special in scripts. Some look
 /// like the commands and options that delete data.
@@ -22,9 +26,9 @@ fn source() -> impl Strategy<Value = Source> {
     (root, prop::collection::vec(name(), 0..4), any::<bool>()).prop_map(|(root, names, file)| {
         let path = [vec![root.to_owned()], names.clone()].concat().join("\\");
         if file && !names.is_empty() {
-            Source::test_file(&path)
+            test_file(&path)
         } else {
-            Source::test_folder(&path)
+            test_folder(&path)
         }
     })
 }

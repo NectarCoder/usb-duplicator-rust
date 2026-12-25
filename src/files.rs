@@ -8,7 +8,7 @@ use std::{
 };
 
 /// Name of the app's folder in the temporary folder.
-const TEMP_DIR: &str = "USB Duplicator";
+pub const TEMP_DIR: &str = "USB Duplicator";
 
 /// Folder and name of the script used by "Run Instantly in Command Prompt".
 const RUN_DIR: &str = "batch-runs";
@@ -28,7 +28,7 @@ pub fn data_dir(destinations: &[char]) -> PathBuf {
 }
 
 /// Tells whether a script that copies to `destinations` can be saved in `dir` and run from there.
-fn is_usable(dir: &Path, destinations: &[char]) -> bool {
+pub fn is_usable(dir: &Path, destinations: &[char]) -> bool {
     // Command Prompt cannot use a network path as its current folder.
     let Some(Component::Prefix(prefix)) = dir.components().next() else {
         return false;
@@ -83,9 +83,6 @@ pub fn run(base: &Path, script: &str) -> io::Result<()> {
 }
 
 /// `/c` ends the hidden launcher. `/k` keeps the visible window open.
-fn launch_arguments() -> String {
+pub fn launch_arguments() -> String {
     format!("/c start \"Running USB Duplication...\" cmd /k \"{RUN_DIR}\\{RUN_FILE}\"")
 }
-
-#[cfg(test)]
-mod tests;

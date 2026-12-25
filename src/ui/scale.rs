@@ -27,7 +27,7 @@ pub fn fit(client: (i32, i32), style: co::WS, work_area: RECT) -> SysResult<()> 
     Ok(())
 }
 
-fn fitting_dpi(dpi: i32, client: (i32, i32), available: (i32, i32)) -> i32 {
+pub fn fitting_dpi(dpi: i32, client: (i32, i32), available: (i32, i32)) -> i32 {
     // Integer division rounds down, so the contents never get too large.
     dpi.min(available.0 * BASE_DPI / client.0)
         .min(available.1 * BASE_DPI / client.1)
@@ -53,6 +53,3 @@ pub fn px(value: i32) -> i32 {
 pub fn size(width: i32, height: i32) -> (i32, i32) {
     (px(width), px(height))
 }
-
-#[cfg(test)]
-mod tests;

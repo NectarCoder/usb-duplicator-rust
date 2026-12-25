@@ -9,8 +9,12 @@ updates:
     commit-message:
       prefix: chore
     ignore:
-      # Pinned on purpose, see AGENTS.md.
+      # Pinned on purpose (see AGENTS.md). Still allow security updates.
       - dependency-name: winsafe
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
     groups:
       crates:
         update-types: [minor, patch]

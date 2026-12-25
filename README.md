@@ -68,11 +68,11 @@ cargo coverage
 
 | Tests | Location | Run only these |
 | --- | --- | --- |
-| **Single functions**, with fixed examples | `src\*\tests.rs`, next to the code | `cargo test` |
-| **Safety rules**, with thousands of random paths, drives and options | `src\script\random_tests.rs` | `cargo test random_tests` |
-| **Generated scripts**, executed in Command Prompt | `src\script\tests.rs` | `cargo test -- --ignored script_runs` |
+| **Single functions**, with fixed examples | `tests\unit\*.rs` | `cargo test` |
+| **Safety rules**, with thousands of random paths, drives and options | `tests\unit\script_random.rs` | `cargo test script_random` |
+| **Generated scripts**, executed in Command Prompt | `tests\unit\script.rs` | `cargo test -- --ignored script_runs` |
 | **The real application**: clicks its buttons, reads what it shows, and executes a saved script | `tests\app.rs` | `cargo nextest run --run-ignored all -E "binary(app)"` |
-| **Command Prompt windows** stay open. Close them by hand. | `src\files\tests.rs` | `cargo test -- --ignored command_windows` |
+| **Command Prompt windows** stay open. Close them by hand. | `tests\unit\files.rs` | `cargo test -- --ignored command_windows` |
 
 No test touches a real drive. Scripts only run on temporary drive letters that point to temporary folders, and commands that clear drives are replaced. The application tests cancel every question about running a script or about the `C:` drive.
 
@@ -99,7 +99,7 @@ Dependabot also opens pull requests for new versions of the dependencies.
 | `src\messages.rs` | Message box texts |
 | `src\ui` | Windows, controls and dialogs |
 | `build.rs` | Icon, version information and manifest |
-| `tests` | Tests of the real application, and helpers for all tests |
+| `tests` | All tests: `tests\unit` for unit, random and script tests; `tests\app.rs` for real-app tests; `tests\support` for helpers |
 | `.cargo\config.toml` | The `cargo coverage` commands |
 | `.config\nextest.toml` | Test settings |
 | `deny.toml` | Dependency scan settings |

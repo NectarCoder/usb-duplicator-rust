@@ -1,9 +1,12 @@
 //! Tests of `source.rs`.
 
+use std::path::Path;
+
 use proptest::prelude::*;
 use rstest::rstest;
+use usb_duplicator::source::{Source, SourceError, is_forbidden};
 
-use super::*;
+use crate::{test_file, test_folder};
 
 #[rstest]
 #[case::folder("D:\\My Media", "D:\\My Media", Some('D'))]
@@ -15,7 +18,7 @@ use super::*;
 #[case::network_share("\\\\server\\share\\", "\\\\server\\share", None)]
 #[case::network_folder("\\\\server\\share\\a", "\\\\server\\share\\a", None)]
 fn folders_are_normalised(#[case] input: &str, #[case] folder: &str, #[case] drive: Option<char>) {
-    let source = Source::test_folder(input);
+    let source = test_folder(input);
     assert_eq!(source.folder(), folder);
     assert_eq!(source.path(), folder);
     assert_eq!(source.file(), None);
@@ -31,7 +34,7 @@ fn files_are_split_from_their_folder(
     #[case] folder: &str,
     #[case] file: &str,
 ) {
-    let source = Source::test_file(input);
+    let source = test_file(input);
     assert_eq!(source.folder(), folder);
     assert_eq!(source.file(), Some(file));
     assert_eq!(source.path(), input);

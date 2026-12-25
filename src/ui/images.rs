@@ -61,7 +61,7 @@ fn create_bitmap(bgra: &[u8], size: i32) -> SysResult<DeleteObjectGuard<HBITMAP>
 }
 
 /// Scales RGBA pixels to a square of premultiplied BGRA pixels, using a triangle filter.
-fn scale(rgba: &[u8], (width, height): (usize, usize), size: usize, on_white: bool) -> Vec<u8> {
+pub fn scale(rgba: &[u8], (width, height): (usize, usize), size: usize, on_white: bool) -> Vec<u8> {
     let columns: Vec<_> = (0..size).map(|x| weights(x, size, width)).collect();
     let rows: Vec<_> = (0..size).map(|y| weights(y, size, height)).collect();
 
@@ -105,6 +105,3 @@ fn weights(target: usize, target_len: usize, source_len: usize) -> Vec<(usize, f
     }
     weights
 }
-
-#[cfg(test)]
-mod tests;

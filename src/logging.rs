@@ -17,10 +17,10 @@ use winsafe::{GetLocalTime, SYSTEMTIME};
 
 use crate::files;
 
-const LOG_DIR: &str = "logs";
+pub const LOG_DIR: &str = "logs";
 
 /// How many log files to keep, including the current one.
-const MAX_LOGS: usize = 150;
+pub const MAX_LOGS: usize = 150;
 
 static LOG_FILE: OnceLock<PathBuf> = OnceLock::new();
 
@@ -43,7 +43,7 @@ pub fn path() -> Option<&'static Path> {
 }
 
 /// Writes every entry immediately, so that nothing is lost if the app crashes.
-fn subscriber(file: File) -> impl Subscriber + Send + Sync {
+pub fn subscriber(file: File) -> impl Subscriber + Send + Sync {
     tracing_subscriber::fmt()
         .with_max_level(Level::DEBUG)
         .with_ansi(false)
@@ -71,7 +71,7 @@ impl FormatTime for LocalTimer {
 }
 
 /// Formats a time such as `2026-12-23 18:05:09`.
-fn format_time(time: &SYSTEMTIME, separator: char) -> String {
+pub fn format_time(time: &SYSTEMTIME, separator: char) -> String {
     format!(
         "{:04}-{:02}-{:02} {:02}{separator}{:02}{separator}{:02}",
         time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond
@@ -80,12 +80,12 @@ fn format_time(time: &SYSTEMTIME, separator: char) -> String {
 
 /// A name such as `2026-12-23 18-05-09.log`, so that sorting by name also sorts by time. File names
 /// cannot contain colons.
-fn file_name(time: &SYSTEMTIME) -> String {
+pub fn file_name(time: &SYSTEMTIME) -> String {
     format!("{}.log", format_time(time, '-'))
 }
 
 /// Tells whether `name` has the format of [`file_name`].
-fn is_log_name(name: &str) -> bool {
+pub fn is_log_name(name: &str) -> bool {
     const FORMAT: &str = "0000-00-00 00-00-00.log";
     name.len() == FORMAT.len()
         && name.bytes().zip(FORMAT.bytes()).all(|(c, expected)| {
@@ -97,7 +97,7 @@ fn is_log_name(name: &str) -> bool {
         })
 }
 
-fn create_log(dir: &Path, name: &str) -> io::Result<(PathBuf, File)> {
+pub fn create_log(dir: &Path, name: &str) -> io::Result<(PathBuf, File)> {
     fs::create_dir_all(dir)?;
     let path = dir.join(name);
     // Appends, in case that the app is started twice in the same second.
@@ -106,7 +106,7 @@ fn create_log(dir: &Path, name: &str) -> io::Result<(PathBuf, File)> {
 }
 
 /// Keeps the newest logs. Files that are not logs of this app are left alone.
-fn delete_old_logs(dir: &Path) -> io::Result<()> {
+pub fn delete_old_logs(dir: &Path) -> io::Result<()> {
     let mut names = Vec::new();
     for entry in fs::read_dir(dir)? {
         if let Ok(name) = entry?.file_name().into_string()
@@ -122,6 +122,3 @@ fn delete_old_logs(dir: &Path) -> io::Result<()> {
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests;
