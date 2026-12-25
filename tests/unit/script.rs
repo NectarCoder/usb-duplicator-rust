@@ -39,6 +39,7 @@ fn complete_script() {
     assert_eq!(
         job.script(Some("BATCHNO.GVA")),
         [
+            "REM Use UTF-8 so paths with special or non-English characters work properly.",
             "CHCP 65001 > NUL",
             "IF NOT EXIST \"D:\\My Media\\\" (",
             "    ECHO ERROR: \"D:\\My Media\" was not found. Nothing was deleted or copied.",

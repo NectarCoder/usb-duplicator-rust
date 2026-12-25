@@ -7,6 +7,8 @@ use std::{
     process::{self, Command, Stdio},
 };
 
+use winsafe::GetSystemDirectory;
+
 /// Name of the app's folder in the temporary folder.
 pub const TEMP_DIR: &str = "USB Duplicator";
 
@@ -59,6 +61,9 @@ pub fn export(path: &Path, script: &str) -> io::Result<()> {
     fs::write(path, script)
 }
 
+/// Prevents Command Prompt from searching the current folder before `PATH`.
+pub const NO_CURRENT_DIR_IN_PATH: &str = "NoDefaultCurrentDirectoryInExePath";
+
 /// Saves `script` to `batch-runs\latestrun.bat` under `base` and runs it in a new Command Prompt.
 ///
 /// The window must never close by itself, so that the results stay readable. It is independent of
@@ -67,9 +72,12 @@ pub fn run(base: &Path, script: &str) -> io::Result<()> {
     let dir = base.join(RUN_DIR);
     fs::create_dir_all(&dir)?;
     export(&dir.join(RUN_FILE), script)?;
-    let launcher = Command::new("cmd")
-        .raw_arg(launch_arguments())
+    let cmd = system_cmd();
+    let launcher = Command::new(&cmd)
+        .raw_arg(launch_arguments(&cmd))
         .current_dir(base)
+        // Keeps Command Prompt from running a planted `robocopy` or `cmd` in `base`.
+        .env(NO_CURRENT_DIR_IN_PATH, "1")
         .creation_flags(CREATE_NO_WINDOW)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -82,7 +90,18 @@ pub fn run(base: &Path, script: &str) -> io::Result<()> {
     }
 }
 
-/// `/c` ends the hidden launcher. `/k` keeps the visible window open.
-pub fn launch_arguments() -> String {
-    format!("/c start \"Running USB Duplication...\" cmd /k \"{RUN_DIR}\\{RUN_FILE}\"")
+/// Full path to Windows' `cmd.exe`, so a file named `cmd.exe` next to the app is never run.
+pub fn system_cmd() -> PathBuf {
+    let system_dir = GetSystemDirectory()
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from(r"C:\Windows\System32"));
+    system_dir.join("cmd.exe")
+}
+
+/// `/c` ends the hidden launcher. `/k` keeps the visible window open. `/d` skips AutoRun hooks.
+pub fn launch_arguments(cmd: &Path) -> String {
+    format!(
+        "/d /c start \"Running USB Duplication...\" \"{}\" /d /k \"{RUN_DIR}\\{RUN_FILE}\"",
+        cmd.display()
+    )
 }

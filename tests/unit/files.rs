@@ -8,7 +8,8 @@ use std::{
 };
 
 use usb_duplicator::files::{
-    CREATE_NO_WINDOW, TEMP_DIR, data_dir, export, is_usable, launch_arguments, run,
+    CREATE_NO_WINDOW, NO_CURRENT_DIR_IN_PATH, TEMP_DIR, data_dir, export, is_usable,
+    launch_arguments, run, system_cmd,
 };
 
 #[test]
@@ -62,10 +63,41 @@ fn write_protected_folders_are_detected() {
 
 #[test]
 fn visible_window_is_kept_open() {
+    let cmd = system_cmd();
+    assert!(cmd.is_absolute(), "{cmd:?}");
+    assert!(cmd.is_file(), "{cmd:?}");
     assert_eq!(
-        launch_arguments(),
-        r#"/c start "Running USB Duplication..." cmd /k "batch-runs\latestrun.bat""#
+        launch_arguments(Path::new(r"C:\Windows\System32\cmd.exe")),
+        r#"/d /c start "Running USB Duplication..." "C:\Windows\System32\cmd.exe" /d /k "batch-runs\latestrun.bat""#
     );
+}
+
+#[test]
+fn planted_robocopy_in_app_folder_is_ignored() {
+    let dir = tempfile::tempdir().unwrap();
+    let run_dir = dir.path().join("batch-runs");
+    fs::create_dir_all(&run_dir).unwrap();
+    fs::write(dir.path().join("robocopy.bat"), "@ECHO FAKE_ROBOCOPY\r\n").unwrap();
+    fs::write(dir.path().join("cmd.bat"), "@ECHO FAKE_CMD\r\n").unwrap();
+    fs::write(
+        run_dir.join("latestrun.bat"),
+        "@ECHO OFF\r\nROBOCOPY\r\nSTART /B /WAIT CMD /C ROBOCOPY\r\n",
+    )
+    .unwrap();
+
+    let cmd = system_cmd();
+    let output = Command::new(&cmd)
+        .raw_arg(r#"/d /c "batch-runs\latestrun.bat""#)
+        .current_dir(dir.path())
+        .env(NO_CURRENT_DIR_IN_PATH, "1")
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(!stdout.contains("FAKE_ROBOCOPY"), "{stdout}");
+    assert!(!stdout.contains("FAKE_CMD"), "{stdout}");
+    assert!(stdout.contains("Robust File Copy"), "{stdout}");
 }
 
 /// Opens three real windows, so it only runs on request:

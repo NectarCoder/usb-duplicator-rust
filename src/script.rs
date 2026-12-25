@@ -118,6 +118,9 @@ impl Job {
             format!("{path}\\")
         };
         vec![
+            "REM Use UTF-8 so paths with special or non-English characters work properly."
+                .to_owned(),
+            "REM Use UTF-8 so paths with special or non-English characters work properly.".to_owned(),
             "CHCP 65001 > NUL".to_owned(),
             format!("IF NOT EXIST \"{must_exist}\" ("),
             format!("    ECHO ERROR: \"{path}\" was not found. Nothing was deleted or copied."),
