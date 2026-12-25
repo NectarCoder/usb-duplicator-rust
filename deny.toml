@@ -1,0 +1,26 @@
+# Settings for `cargo deny check`, see https://embarkstudios.github.io/cargo-deny.
+
+[graph]
+# Dependencies that are only used on other systems never end up in the app.
+targets = ["x86_64-pc-windows-msvc"]
+
+# Known vulnerabilities, from https://rustsec.org.
+[advisories]
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+
+[licenses]
+allow = ["MIT", "Apache-2.0"]
+# The app itself is not published on crates.io.
+private = { ignore = true }
+
+[bans]
+wildcards = "deny"
+# Only makes the app slightly larger, and cannot always be avoided.
+multiple-versions = "warn"
+
+# Only the official registry, so that nobody can slip in a different source.
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

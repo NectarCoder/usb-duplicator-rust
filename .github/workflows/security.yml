@@ -1,0 +1,28 @@
+# Looks for known vulnerabilities in the dependencies. The settings are in deny.toml.
+name: Security
+
+on:
+  pull_request:
+    branches: [dev, main]
+  # New vulnerabilities are also found in dependencies that did not change.
+  schedule:
+    - cron: "17 6 * * 1" # every Monday
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-deny
+
+      - name: Check the dependencies
+        run: cargo deny --locked check
