@@ -1,6 +1,6 @@
 //! Embeds the icons, version information and application manifest.
 
-use std::{env, error::Error, fs, path::Path};
+use std::{env, error::Error, fs, path::Path, process::Command};
 
 /// Common Controls v6 gives the modern control style. DPI awareness keeps text sharp.
 const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -37,6 +37,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=Cargo.toml");
     println!("cargo:rerun-if-changed=assets");
+    println!("cargo:rustc-env=FULL_VERSION={}", full_version()?);
 
     // The About window's icon only exists as a PNG, so wrap it in an .ico container.
     let info_icon = Path::new(&env::var("OUT_DIR")?).join("info.ico");
@@ -49,6 +50,32 @@ fn main() -> Result<(), Box<dyn Error>> {
         .set_icon_with_id(&info_icon.to_string_lossy(), "2")
         .compile()?;
     Ok(())
+}
+
+/// The version and the commit it was built from, such as `2.0.0-beta.1 (9f8e7d6)`.
+///
+/// `-modified` is added to the commit if there were uncommitted changes. Without Git, for example
+/// in a downloaded ZIP file of the source code, this is only the version.
+fn full_version() -> Result<String, Box<dyn Error>> {
+    let version = env::var("CARGO_PKG_VERSION")?;
+    let commit = git(&["describe", "--always", "--exclude=*", "--dirty=-modified"]);
+    // This file changes with every commit and every switch to another branch.
+    let (Some(commit), Some(head_log)) = (commit, git(&["rev-parse", "--git-path", "logs/HEAD"]))
+    else {
+        return Ok(version);
+    };
+    println!("cargo:rerun-if-changed={head_log}");
+    // Changes to the code decide whether the commit is marked as modified.
+    println!("cargo:rerun-if-changed=src");
+    println!("cargo:rerun-if-changed=Cargo.lock");
+    Ok(format!("{version} ({commit})"))
+}
+
+/// Returns the output of a Git command, or `None` if it fails.
+fn git(args: &[&str]) -> Option<String> {
+    let output = Command::new("git").args(args).output().ok()?;
+    let text = String::from_utf8(output.stdout).ok()?;
+    output.status.success().then(|| text.trim().to_owned())
 }
 
 /// Wraps a 16x16 PNG in a single-image icon file.

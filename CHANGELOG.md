@@ -1,0 +1,37 @@
+# Changelog
+
+Notable changes to USB Duplicator, newest version first. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## Unreleased
+
+## 2.0.0-beta.1 - 2026-12-24
+
+First beta of the complete rewrite in Rust. The changes are compared to the Java version.
+
+### Added
+
+- The source can be a whole drive or a single file, not only a folder.
+- Each start of the application creates a log file in `logs`.
+- The About window and the log show the commit that the application was built from.
+
+### Changed
+
+- **Existing data is kept:** unless you choose to clear the USB drives, scripts no longer delete files that are not in the source. Files with the same name are still overwritten.
+- Java is no longer needed. The application is a single `.exe` for Windows 10 and 11 (64-bit).
+- The application is now called USB Duplicator instead of USB Media Auto Duplicator.
+- Scripts only change when you click **Apply**. What the preview shows is exactly what is saved or run.
+- **Run Instantly** saves its script in `batch-runs` instead of `batchRuns`, next to the application. It uses `%TEMP%\USB Duplicator` if that folder cannot be used.
+- Saving a script asks before overwriting an existing file.
+
+### Fixed
+
+- Scripts stop before deleting anything if the source does not exist.
+- No script is generated in Manual mode if the source drive is also a destination. With clearing enabled, running it would have deleted the source files.
+- Clearing a USB drive clears the whole drive, not only its current folder.
+- Source paths can contain percent signs and characters such as `Ü`.
+- **Clear All** also resets the duplication method to sequential.
+- Text is no longer cut off at display scaling levels such as 125%, and the window fits on small screens.
+
+## 1.1.0
+
+Last release of the Java version.

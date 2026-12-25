@@ -17,7 +17,7 @@ use winsafe::{HWND, co, prelude::*};
 fn main() {
     // The app is still useful without a log.
     let _ = logging::start();
-    tracing::info!(version = env!("CARGO_PKG_VERSION"), "app started");
+    tracing::info!(version = env!("FULL_VERSION"), "app started");
     if let Err(error) = ui::run() {
         tracing::error!(%error, "app stopped");
         // Nothing sensible is left to do if even the error message cannot be shown.

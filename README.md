@@ -4,7 +4,8 @@ A native Windows application, written in Rust. A port of the original Java versi
 
 The purpose of this application is to easily create batch scripts that copy data to many USB devices for distribution. In general, it is tedious to go in each time and edit a batch script to change the path and destination drives without any error checking. All of the formatting, error checking, and safety measures are taken care of - the user simply has to provide details in an easy to use GUI. No learning curve needed.
 
-> **Warning:** If you choose to clear the USB drives, the generated script deletes everything on them. Otherwise, it still overwrites files that have the same name as a source file. Always check the drive letters in the preview before running a script.
+> [!CAUTION]
+> If you choose to clear the USB drives, the generated script deletes everything on them. Otherwise, it still overwrites files that have the same name as a source file. Always check the drive letters in the preview before running a script.
 
 ## System Requirements
 
@@ -34,8 +35,8 @@ Each time the application starts, it creates a log in `logs` in the folder that 
 
 1. Install Rust and the Visual Studio Build Tools (MSVC and the Windows SDK):
    ```sh
-   winget install --id Rustlang.Rustup --source winget --exact
-   winget install --id Microsoft.VisualStudio.BuildTools --source winget --exact --force --override "--passive --wait --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.28000"
+   winget install --id Rustlang.Rustup --source winget --exact --accept-source-agreements --accept-package-agreements
+   winget install --id Microsoft.VisualStudio.BuildTools --source winget --exact --force --accept-source-agreements --accept-package-agreements --override "--passive --wait --norestart --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.28000"
    ```
 2. Open a new terminal, so that it finds `cargo`.
 3. Build the application:
@@ -78,6 +79,7 @@ cargo test -- --ignored command_windows
 | `src\messages.rs` | Message box texts |
 | `src\ui` | Windows, controls and dialogs |
 | `build.rs` | Icon, version information and manifest |
+| `.github\workflows` | Automatic checks and releases |
 
 ## FAQs
 

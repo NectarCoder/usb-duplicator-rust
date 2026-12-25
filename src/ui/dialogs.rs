@@ -33,13 +33,10 @@ pub fn show_about(parent: &gui::WindowMain) -> AnyResult<()> {
 
     let logo = layout.styled_label("", (10, 10, 80, 80), co::SS::BITMAP);
     let title = layout.label("USB Duplicator", (96, 10, 344, 23));
-    let version = layout.label(
-        concat!("Version ", env!("CARGO_PKG_VERSION")),
-        (96, 39, 89, 25),
-    );
+    let version = layout.label(concat!("Version ", env!("FULL_VERSION")), (96, 39, 334, 25));
     let _copyright = layout.label(
         "Copyright © Vimana Technologies, 2026. All Rights Reserved.",
-        (96, 75, 284, 15),
+        (96, 75, 334, 15),
     );
     let _text = layout.text_box(TextBox::ScrollingMessage, ABOUT_TEXT, (21, 123, 392, 157));
 
