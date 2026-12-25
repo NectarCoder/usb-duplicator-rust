@@ -172,6 +172,10 @@ fn parallel_copies_get_ambiguous_paths_in_variables() {
 #[case::quote("a\"b", false)]
 #[case::variable("%x%", false)]
 #[case::source_file("SONG.mp3", false)]
+// Windows drops dots and spaces at the end, so these would overwrite the source file as well.
+#[case::source_file_and_dot("song.mp3.", false)]
+#[case::source_file_and_space("song.mp3 ", false)]
+#[case::only_dots("..", false)]
 fn batch_names(#[case] name: &str, #[case] accepted: bool) {
     let job = job(Source::test_file("D:\\song.mp3"), &['E'], false, None);
     assert_eq!(job.accepts_batch_name(name), accepted);

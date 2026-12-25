@@ -4,6 +4,10 @@ Notable changes to USB Duplicator, newest version first. The format is based on 
 
 ## Unreleased
 
+### Fixed
+
+- The source file can no longer be overwritten by a batch number file with the same name and a dot at the end, such as `song.mp3.`.
+
 ## 2.0.0-beta.1 - 2026-12-24
 
 First beta of the complete rewrite in Rust. The changes are compared to the Java version.

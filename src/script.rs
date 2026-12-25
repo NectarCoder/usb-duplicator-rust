@@ -55,6 +55,7 @@ impl Job {
             && !name
                 .chars()
                 .any(|c| is_forbidden(c) || matches!(c, '\\' | '/' | ':' | '%'))
+            && !name.ends_with(['.', ' ']) // Windows drops these, so it could be the source file
             && !is_source // it would be overwritten
     }
 

@@ -36,7 +36,7 @@ pub const PREVIEW_EMPTY_ERROR: &str =
     "ERROR: The preview is empty. \n\nPlease fill in all the information and click [Apply] first.";
 
 /// The name of the batch number file cannot be used.
-pub const BATCH_NAME_ERROR: &str = "ERROR: The output file name for the batch number is not valid. \n\nPlease enter a file name without a folder, such as BATCHNO.GVA. It cannot be the name of the source file, and cannot contain any of these characters: \\ / : * ? \" < > | %";
+pub const BATCH_NAME_ERROR: &str = "ERROR: The output file name for the batch number is not valid. \n\nPlease enter a file name without a folder, such as BATCHNO.GVA. It cannot be the name of the source file or end with a dot, and cannot contain any of these characters: \\ / : * ? \" < > | %";
 
 /// Shown next to the checkboxes and lists when `C:` is selected.
 pub const C_DRIVE_SELECTED: &str = "WARNING: You have selected the 'C:' letter. By default, the 'C:' drive is the system disk on Windows - continuing can potentially erase your system drive!";
