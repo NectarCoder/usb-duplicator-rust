@@ -7,6 +7,8 @@ use std::{
     process::{Command, Stdio},
 };
 
+use rstest::rstest;
+
 use super::*;
 use crate::{files::CREATE_NO_WINDOW, test_drive::TestDrive};
 
@@ -80,16 +82,14 @@ fn order_of_clearing_and_copying() {
     );
 }
 
-#[test]
-fn existing_data_is_only_deleted_on_request() {
-    for source in [Source::test_folder("D:\\x"), Source::test_file("D:\\x")] {
-        for parallel in [false, true] {
-            let script = job(source.clone(), &['E'], parallel, None).script(None);
-            for deletes in ["RMDIR", "/MIR", "/PURGE"] {
-                assert!(!script.contains(deletes), "{script}");
-            }
-        }
-    }
+#[rstest]
+fn existing_data_is_only_deleted_on_request(
+    #[values(Source::test_folder("D:\\x"), Source::test_file("D:\\x"))] source: Source,
+    #[values(false, true)] parallel: bool,
+    #[values("RMDIR", "/MIR", "/PURGE")] deletes: &str,
+) {
+    let script = job(source, &['E'], parallel, None).script(None);
+    assert!(!script.contains(deletes), "{script}");
 }
 
 #[test]
@@ -167,30 +167,24 @@ fn parallel_copies_get_ambiguous_paths_in_variables() {
     );
 }
 
-#[test]
-fn batch_names() {
+#[rstest]
+#[case::usual("BATCHNO.GVA", true)]
+#[case::empty("", false)]
+#[case::space(" ", false)]
+#[case::other_folder("..\\x", false)]
+#[case::slash("a/b", false)]
+#[case::colon("a:b", false)]
+#[case::quote("a\"b", false)]
+#[case::variable("%x%", false)]
+#[case::source_file("SONG.mp3", false)]
+fn batch_names(#[case] name: &str, #[case] accepted: bool) {
     let job = job(Source::test_file("D:\\song.mp3"), &['E'], false, None);
-    assert!(job.accepts_batch_name("BATCHNO.GVA"));
-    for name in ["", " ", "..\\x", "a/b", "a:b", "a\"b", "%x%", "SONG.mp3"] {
-        assert!(!job.accepts_batch_name(name), "{name}");
-    }
+    assert_eq!(job.accepts_batch_name(name), accepted);
 }
 
 // The next tests run real scripts on temporary drive letters that point to temporary
 // folders. They only run on request: `cargo test -- --ignored script_runs`. `RMDIR` is replaced,
 // so that a mistake can never clear a real drive.
-
-const NAMES: [&str; 3] = ["plain", "Übung 音楽", "100% & (real) %TEMP%"];
-
-/// Runs `test` for all names at the same time, because each script takes a while.
-fn for_each_name(test: impl Fn(&str) + Sync) {
-    std::thread::scope(|scope| {
-        for name in NAMES {
-            let test = &test;
-            scope.spawn(move || test(name));
-        }
-    });
-}
 
 /// Creates the folder `name` with some files in `parent` and returns its path.
 fn source_folder(parent: &Path, name: &str) -> String {
@@ -201,54 +195,57 @@ fn source_folder(parent: &Path, name: &str) -> String {
     folder.to_str().unwrap().to_owned()
 }
 
-#[test]
+#[rstest]
+#[case::plain("plain")]
+#[case::other_characters("Übung 音楽")]
+#[case::special_characters("100% & (real) %TEMP%")]
 #[ignore = "creates temporary drive letters"]
-fn script_runs_for_folder() {
-    for_each_name(|name| {
-        let parent = tempfile::tempdir().unwrap();
-        let folder = source_folder(parent.path(), name);
-        let usb = TestDrive::with_old_files();
-        run(&folder, &usb, None);
-        assert_eq!(usb.read("song ü.mp3").as_deref(), Some("new"), "{name}");
-        assert_eq!(usb.read("sub\\b.txt").as_deref(), Some("b"), "{name}");
-        assert!(usb.read("N.GVA").is_some(), "{name}");
-        assert_eq!(usb.read("old\\old.txt").as_deref(), Some("old"), "{name}");
-    });
+fn script_runs_for_folder(#[case] name: &str) {
+    let parent = tempfile::tempdir().unwrap();
+    let folder = source_folder(parent.path(), name);
+    let usb = TestDrive::with_old_files();
+    run(&folder, &usb, None);
+    assert_eq!(usb.read("song ü.mp3").as_deref(), Some("new"));
+    assert_eq!(usb.read("sub\\b.txt").as_deref(), Some("b"));
+    assert!(usb.read("N.GVA").is_some());
+    assert_eq!(usb.read("old\\old.txt").as_deref(), Some("old"));
 }
 
-#[test]
+#[rstest]
+#[case::plain("plain")]
+#[case::other_characters("Übung 音楽")]
+#[case::special_characters("100% & (real) %TEMP%")]
 #[ignore = "creates temporary drive letters"]
-fn script_runs_for_single_file() {
-    for_each_name(|name| {
-        let parent = tempfile::tempdir().unwrap();
-        let folder = source_folder(parent.path(), name);
-        let usb = TestDrive::with_old_files();
-        run(&format!("{folder}\\song ü.mp3"), &usb, None);
-        assert_eq!(usb.read("song ü.mp3").as_deref(), Some("new"), "{name}");
-        assert!(usb.read("N.GVA").is_some(), "{name}");
-        assert_eq!(usb.read("sub\\b.txt"), None, "{name}");
-        assert_eq!(usb.read("old\\old.txt").as_deref(), Some("old"), "{name}");
-    });
+fn script_runs_for_single_file(#[case] name: &str) {
+    let parent = tempfile::tempdir().unwrap();
+    let folder = source_folder(parent.path(), name);
+    let usb = TestDrive::with_old_files();
+    run(&format!("{folder}\\song ü.mp3"), &usb, None);
+    assert_eq!(usb.read("song ü.mp3").as_deref(), Some("new"));
+    assert!(usb.read("N.GVA").is_some());
+    assert_eq!(usb.read("sub\\b.txt"), None);
+    assert_eq!(usb.read("old\\old.txt").as_deref(), Some("old"));
 }
 
-#[test]
+#[rstest]
+#[case::plain("plain")]
+#[case::other_characters("Übung 音楽")]
+#[case::special_characters("100% & (real) %TEMP%")]
 #[ignore = "creates temporary drive letters"]
-fn script_runs_in_parallel() {
-    for_each_name(|name| {
-        let parent = tempfile::tempdir().unwrap();
-        let folder = source_folder(parent.path(), name);
-        let file_name = format!("{name} %PATH%.txt");
-        fs::write(Path::new(&folder).join(&file_name), "file").unwrap();
+fn script_runs_in_parallel(#[case] name: &str) {
+    let parent = tempfile::tempdir().unwrap();
+    let folder = source_folder(parent.path(), name);
+    let file_name = format!("{name} %PATH%.txt");
+    fs::write(Path::new(&folder).join(&file_name), "file").unwrap();
 
-        let usb = TestDrive::with_old_files();
-        run_with(&format!("{folder}\\{file_name}"), &usb, true, None);
-        assert_eq!(usb.read(&file_name).as_deref(), Some("file"), "{name}");
-        assert_eq!(usb.read("sub\\b.txt"), None, "{name}");
-        run_with(&folder, &usb, true, None);
-        assert_eq!(usb.read("sub\\b.txt").as_deref(), Some("b"), "{name}");
-        assert!(usb.read("N.GVA").is_some(), "{name}");
-        assert_eq!(usb.read("old\\old.txt").as_deref(), Some("old"), "{name}");
-    });
+    let usb = TestDrive::with_old_files();
+    run_with(&format!("{folder}\\{file_name}"), &usb, true, None);
+    assert_eq!(usb.read(&file_name).as_deref(), Some("file"));
+    assert_eq!(usb.read("sub\\b.txt"), None);
+    run_with(&folder, &usb, true, None);
+    assert_eq!(usb.read("sub\\b.txt").as_deref(), Some("b"));
+    assert!(usb.read("N.GVA").is_some());
+    assert_eq!(usb.read("old\\old.txt").as_deref(), Some("old"));
 }
 
 #[test]
@@ -264,18 +261,19 @@ fn script_runs_for_whole_drive() {
     assert_eq!(usb.read("old\\old.txt"), None);
 }
 
-#[test]
+#[rstest]
+#[case::plain("plain")]
+#[case::other_characters("Übung 音楽")]
+#[case::special_characters("100% & (real) %TEMP%")]
 #[ignore = "creates temporary drive letters"]
-fn script_runs_nothing_without_source() {
-    for_each_name(|name| {
-        let parent = tempfile::tempdir().unwrap();
-        let folder = source_folder(parent.path(), name);
-        let usb = TestDrive::with_old_files();
-        let output = run(&format!("{folder} x"), &usb, Some(ClearMode::AllFirst));
-        assert!(output.contains("Nothing was deleted or copied"), "{name}");
-        assert!(!output.contains("WOULD CLEAR"), "{name}");
-        assert_eq!(usb.read("old\\old.txt").as_deref(), Some("old"), "{name}");
-    });
+fn script_runs_nothing_without_source(#[case] name: &str) {
+    let parent = tempfile::tempdir().unwrap();
+    let folder = source_folder(parent.path(), name);
+    let usb = TestDrive::with_old_files();
+    let output = run(&format!("{folder} x"), &usb, Some(ClearMode::AllFirst));
+    assert!(output.contains("Nothing was deleted or copied"));
+    assert!(!output.contains("WOULD CLEAR"));
+    assert_eq!(usb.read("old\\old.txt").as_deref(), Some("old"));
 }
 
 fn run(source: &str, usb: &TestDrive, clear: Option<ClearMode>) -> String {

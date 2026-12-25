@@ -1,10 +1,6 @@
 //! Temporary drive letters, so that tests can run real scripts without touching a real drive.
 
-use std::{
-    fs,
-    path::Path,
-    sync::{Mutex, PoisonError},
-};
+use std::{env, fs, path::Path};
 
 use winsafe::{GetLogicalDrives, WString};
 
@@ -63,9 +59,10 @@ unsafe extern "system" {
 }
 
 fn map_free_letter(folder: &Path) -> char {
-    // Keeps two tests from choosing the same letter.
-    static LOCK: Mutex<()> = Mutex::new(());
-    let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    // Keeps two tests from choosing the same letter, even if they run in different processes. The
+    // lock ends when the file is closed.
+    let lock = fs::File::create(env::temp_dir().join("usb-duplicator-test-drives.lock")).unwrap();
+    lock.lock().unwrap();
     let used = GetLogicalDrives();
     let (_, letter) = (0..26)
         .zip('A'..='Z')

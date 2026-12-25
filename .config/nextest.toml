@@ -1,0 +1,22 @@
+# Settings for `cargo nextest`, see https://nexte.st/docs/configuration.
+
+[profile.default]
+# This test opens windows that a person must close.
+default-filter = 'not test(command_windows_stay_open)'
+slow-timeout = { period = "30s", terminate-after = 4 }
+
+[profile.ci]
+# Shows all failures at once instead of only the first one.
+fail-fast = false
+
+# Written to target/nextest/ci/junit.xml.
+[profile.ci.junit]
+path = "junit.xml"
+
+# Each of these tests uses up to two of the free drive letters.
+[test-groups]
+drive-letters = { max-threads = 6 }
+
+[[profile.default.overrides]]
+filter = 'test(script_runs)'
+test-group = 'drive-letters'
