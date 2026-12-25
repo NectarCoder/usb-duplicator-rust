@@ -79,6 +79,7 @@ cargo test -- --ignored command_windows
 | `src\messages.rs` | Message box texts |
 | `src\ui` | Windows, controls and dialogs |
 | `build.rs` | Icon, version information and manifest |
+| `.github\workflows` | Automatic checks and releases |
 
 ## FAQs
 

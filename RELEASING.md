@@ -25,11 +25,20 @@ Tags are the version with a `v` in front, such as `v2.0.0-beta.1`. `Cargo.toml` 
 | `feat-*`, `fix-*` | One feature or fix, created from `dev` | None |
 | `release-*` | The version change for one release | None |
 
+## What is automatic
+
+| You do this | GitHub Actions does this |
+| --- | --- |
+| Open or update a pull request into `dev` or `main` | Runs the checks from the [README](README.md#development) and shows the result on the pull request |
+| Push a version tag | Makes sure that the tag matches `Cargo.toml`, builds the `.exe`, and creates a draft release with the changelog section and the `.exe`. Betas and release candidates are marked as pre-releases. |
+
+Choosing the version, writing the changelog, merging, tagging and publishing the draft are always done by hand. The commit in the About window and log is added by `build.rs` in every build.
+
 ## Everyday changes
 
 1. Create a `feat-*` or `fix-*` branch from `dev`.
 2. If users will notice the change, describe it under `Unreleased` in `CHANGELOG.md`.
-3. Merge the branch into `dev` with a pull request.
+3. Merge the branch into `dev` with a pull request, once its checks have passed.
 
 Do not change the version. It only changes when a build is published.
 
@@ -40,30 +49,31 @@ The examples use `2.0.0-beta.2`.
 1. Create the branch `release-2.0.0-beta.2` from `dev`.
 2. Set the version in `Cargo.toml`, then run `cargo build` to update `Cargo.lock`.
 3. In `CHANGELOG.md`, rename `Unreleased` to the version and date, and add a new empty `Unreleased` section above it.
-4. Run the checks from the [README](README.md#development).
-5. Commit as `chore: Release 2.0.0-beta.2` and merge into `dev` with a pull request.
-6. Tag the merged commit:
+4. Commit as `chore: Release 2.0.0-beta.2` and merge into `dev` with a pull request, once its checks have passed.
+5. Tag the merged commit. Pushing the tag starts the release workflow.
    ```sh
    git switch dev
    git pull
    git tag -a v2.0.0-beta.2 -m "USB Duplicator 2.0.0 Beta 2"
    git push origin v2.0.0-beta.2
    ```
-7. Build the application from the tag. This creates `target\release\usb-duplicator.exe`.
-   ```sh
-   git switch --detach v2.0.0-beta.2
-   cargo build --release --locked
-   git switch dev
-   ```
-8. On GitHub, create a release from the tag. Paste the changelog section, attach the `.exe`, and select the **pre-release** option.
+6. When the workflow is done, open the draft on the **Releases** page on GitHub. Download the `.exe` and try it out.
+7. Publish the draft. Until then, only people with write access to the repository can see it.
 
-Never move or reuse a published tag. If a build is broken, publish the next number.
+Never move or reuse the tag of a published release. If a published build is broken, publish the next number.
+
+If the workflow fails or the draft is not good enough, nothing has been published yet, so the tag can be used again. Delete the draft on GitHub if there is one, delete the tag, fix the problem in `dev`, and continue from step 5:
+
+```sh
+git push origin --delete v2.0.0-beta.2
+git tag -d v2.0.0-beta.2
+```
 
 ## Publish a final version
 
 The examples use `2.0.0`.
 
-1. Follow steps 1 to 5 above with the version `2.0.0`. In `CHANGELOG.md`, sum up the changes since the last final version.
+1. Follow steps 1 to 4 above with the version `2.0.0`. In `CHANGELOG.md`, sum up the changes since the last final version.
 2. Merge `dev` into `main` with a pull request. Use **Create a merge commit**, not squash or rebase, so that both branches keep the same history.
 3. Tag `main`:
    ```sh
@@ -72,7 +82,7 @@ The examples use `2.0.0`.
    git tag -a v2.0.0 -m "USB Duplicator 2.0.0"
    git push origin v2.0.0
    ```
-4. Build from the tag and create the GitHub release as in steps 7 and 8 above, but do not mark it as a pre-release.
+4. Try out and publish the draft as in steps 6 and 7 above.
 5. Merge `main` back, so that `dev` contains the new tag:
    ```sh
    git switch dev
