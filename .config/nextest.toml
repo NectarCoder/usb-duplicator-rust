@@ -21,7 +21,7 @@ windows = { max-threads = 3 }
 file-dialogs = { max-threads = 1 }
 
 [[profile.default.overrides]]
-filter = 'test(script_runs)'
+filter = 'test(/script_runs|subst_and_junction/)'
 test-group = 'drive-letters'
 
 [[profile.default.overrides]]

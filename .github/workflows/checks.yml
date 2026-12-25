@@ -1,4 +1,4 @@
-# Runs the checks from the README on every pull request.
+# Runs the checks from DEVELOPMENT.md on every pull request.
 name: Checks
 
 on:

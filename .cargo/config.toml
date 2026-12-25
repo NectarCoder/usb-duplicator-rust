@@ -1,4 +1,4 @@
-# Shortcuts for the commands in the README.
+# Shortcuts for the commands in DEVELOPMENT.md.
 #
 # Tests do not count as covered code. cargo-llvm-cov normally leaves them out by itself, but not in
 # a folder that was opened with a small drive letter, such as c:\.

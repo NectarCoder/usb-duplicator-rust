@@ -15,7 +15,7 @@ cargo coverage
 cargo deny check
 ```
 
-`cargo coverage` runs all tests, including those that execute real scripts and those that click through the real app. It fails below 70% line coverage. Windows appear on the screen while it runs. The [README](README.md#development) explains how to install the tools.
+`cargo coverage` runs all tests, including those that execute real scripts and those that click through the real app. It fails below 70% line coverage. Windows appear on the screen while it runs. [DEVELOPMENT.md](DEVELOPMENT.md) explains how to install the tools.
 
 - Quick check without windows: `cargo test --locked`
 - Run a single test: `cargo test --locked percent_signs_are_escaped`
@@ -41,7 +41,7 @@ When working on scripts:
 
 ## Code structure
 
-The [README](README.md#development) lists what each file does. The main split:
+[DEVELOPMENT.md](DEVELOPMENT.md#project-files) lists what each file does. The main split:
 
 - `src/*.rs` contains the logic. Keep it independent of the controls, so that it can be tested without a window.
 - `src/ui/` contains the windows and controls. `main_window.rs` connects them to the logic.

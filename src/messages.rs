@@ -1,7 +1,7 @@
 //! Message box texts. Most are copied unchanged from the Java version.
 
-/// Source and destination are on the same drive.
-pub const SAME_DRIVE_ERROR: &str = "ERROR: Drive letter verifier has detected that the source and destination letters are the same. \n\nEnsure that the source drive is not listed as a destination drive. \n\nPlease try again.";
+/// Source and destination point to the same drive or folder.
+pub const SAME_DRIVE_ERROR: &str = "ERROR: Drive letter verifier has detected that the source and a destination point to the same drive or folder. \n\nEnsure that the source drive is not listed as a destination drive. \n\nPlease try again.";
 
 /// Help for "Clear Existing USB Data".
 pub const CLEAR_USB_INFO: &str = "Enabling clear USB data adds some extra statements to delete (NOT format) existing data, if any, on the destination drives. The dropbox includes options to either clear all the USBs and then start copying, or clear and copy to each USB one after another.\n\nIf it is disabled, files that are already on the destination drives are kept. Only files with the same name as a source file are overwritten.";

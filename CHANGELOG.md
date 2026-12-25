@@ -6,6 +6,7 @@ Notable changes to USB Duplicator, newest version first. The format is based on 
 
 ### Fixed
 
+- Destination drives that alias the source through local network shares (such as `\\localhost\E$\Media`), `SUBST` drives, mapped network drives, or NTFS junctions are now rejected so the source cannot be erased.
 - The source file can no longer be overwritten by a batch number file with the same name and a dot at the end, such as `song.mp3.`.
 
 ## 2.0.0-beta.1 - 2026-12-24

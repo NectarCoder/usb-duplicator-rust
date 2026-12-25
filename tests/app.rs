@@ -191,6 +191,33 @@ fn source_drive_is_rejected_everywhere() {
 }
 
 #[test]
+#[ignore = "opens windows on the screen and creates temporary drive letters"]
+fn aliased_source_drive_is_rejected() {
+    const TITLE: &str = "Set Destination Drive Error";
+
+    let usb = TestDrive::new();
+    let host = usb.path().to_str().unwrap().chars().next().unwrap();
+
+    // Local administrative share targeting E:.
+    let app = start_with(r"\\localhost\E$\Media", "e");
+    app.click_opens("Apply", TITLE).ok();
+    assert_eq!(app.preview(), "");
+
+    // SUBST drive as source, its backing drive as destination.
+    app.text_box(SOURCE).set_text(&format!("{}:\\", usb.letter));
+    app.text_box(LETTERS).set_text(&host.to_string());
+    app.click_opens("Apply", TITLE).ok();
+    assert_eq!(app.preview(), "");
+
+    // Backing folder as source, its SUBST drive as destination.
+    app.text_box(SOURCE).set_text(usb.path().to_str().unwrap());
+    app.text_box(LETTERS).set_text(&usb.letter.to_string());
+    app.click_opens("Apply", TITLE).ok();
+    assert_eq!(app.preview(), "");
+    app.close();
+}
+
+#[test]
 #[ignore = "opens windows on the screen"]
 fn preview_only_changes_after_apply() {
     let app = start_with("D:\\x", "e");
