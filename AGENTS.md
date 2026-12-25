@@ -11,18 +11,16 @@ Run these before you call a change finished. Pull requests run the same checks.
 ```sh
 cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
-cargo test --locked
+cargo coverage
+cargo deny check
 ```
 
-If you changed `src/script.rs`, `src/source.rs` or `src/files.rs`, also run the tests that execute real scripts. They use temporary folders with temporary drive letters, and never clear a drive:
+`cargo coverage` runs all tests, including those that execute real scripts and those that click through the real app. It fails below 70% line coverage. Windows appear on the screen while it runs. The [README](README.md#development) explains how to install the tools.
 
-```sh
-cargo test --locked -- --ignored script_runs
-```
-
+- Quick check without windows: `cargo test --locked`
 - Run a single test: `cargo test --locked percent_signs_are_escaped`
 - Build the release `.exe`: `cargo build --release --locked`
-- Do not run `cargo test -- --ignored` without a filter. It includes `command_windows_stay_open`, which opens windows that a person must close.
+- Do not run `cargo test -- --ignored` without a filter. It includes `command_windows_stay_open`, which opens windows that a person must close. `cargo coverage` leaves it out.
 
 ## Safety rules
 
@@ -37,6 +35,7 @@ Never weaken these without being asked to:
 When working on scripts:
 
 - Never run a generated script, or click **Run Instantly**, against real drive letters. Use the `script_runs` tests and their `TestDrive`.
+- Tests of the app must cancel **Run Instantly** and every question about `C:`. `Dialog::ok` in `tests/support/app.rs` refuses to confirm them. Do not work around that.
 - Test paths with spaces, `%`, `&`, parentheses and non-English characters, and whole drives such as `D:\`. Test sequential and parallel copying, because parallel commands are read twice by Command Prompt.
 - Scripts are UTF-8 without a byte order mark and use `\r\n` line endings.
 
@@ -52,6 +51,7 @@ UI rules that are easy to miss:
 - WinSafe closes the app if an event handler returns an error. In the main window, wrap actions in `handler`, which shows the error instead. `on_click` and `on_menu` already do that.
 - Read text from controls with `text::read`, not WinSafe's `text()` or `GetWindowText()`.
 - Create controls with `Layout`. Positions are in pixels at 100% scaling. Create a group box after the controls inside it.
+- `tests/app.rs` finds controls by their text. Update it if you change a label or title.
 - Text that does not fit its control is cut off without a warning. After changing text or sizes, look at the result in the running app.
 
 ## Code style
@@ -59,8 +59,10 @@ UI rules that are easy to miss:
 - Follow the existing code: small functions, and short comments that explain why something is done, not what it does.
 - Every module starts with a `//!` comment.
 - Every `unsafe` block needs a `// SAFETY:` comment, and every lint `allow` needs a `reason`.
+- Unit tests are in `src/<module>/tests.rs`, not in the source file. Use `#[rstest]` with named cases instead of a loop over inputs.
+- If a random test fails, commit the file that it adds to `proptest-regressions` together with the fix.
 - Name tests after the behaviour they check, such as `existing_data_is_only_deleted_on_request`.
-- Fix the cause of a failing test. Do not delete, ignore or loosen the test to make it pass.
+- Fix the cause of a failing test. Do not delete, ignore or loosen the test to make it pass, and do not lower the coverage limit.
 
 ## Dependencies
 

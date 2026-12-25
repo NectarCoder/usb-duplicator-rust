@@ -47,25 +47,47 @@ Each time the application starts, it creates a log in `logs` in the folder that 
 
 ## Development
 
+Install the test tools once:
+
+```sh
+rustup component add llvm-tools
+cargo install --locked cargo-nextest cargo-llvm-cov cargo-deny
+```
+
 These checks must pass before every commit:
 
 ```sh
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test
+cargo coverage
 ```
 
-Some tests run generated scripts in Command Prompt, on temporary drive letters that point to temporary folders. The commands that clear drives are replaced, so no drive is ever cleared. Run them on request:
+`cargo coverage` runs all tests that need no help, and fails if they cover less than 70% of the lines in `src`. Windows open and close by themselves while it runs. For a quick check without windows, use `cargo test`.
 
-```sh
-cargo test -- --ignored script_runs
-```
+### Tests
 
-Another test opens real Command Prompt windows to check that they stay open. It only runs harmless `ECHO` commands. Run it on request, then close the windows by hand:
+| Tests | Location | Run only these |
+| --- | --- | --- |
+| **Single functions**, with fixed examples | `src\*\tests.rs`, next to the code | `cargo test` |
+| **Safety rules**, with thousands of random paths, drives and options | `src\script\random_tests.rs` | `cargo test random_tests` |
+| **Generated scripts**, executed in Command Prompt | `src\script\tests.rs` | `cargo test -- --ignored script_runs` |
+| **The real application**: clicks its buttons, reads what it shows, and executes a saved script | `tests\app.rs` | `cargo nextest run --run-ignored all -E "binary(app)"` |
+| **Command Prompt windows** stay open. Close them by hand. | `src\files\tests.rs` | `cargo test -- --ignored command_windows` |
 
-```sh
-cargo test -- --ignored command_windows
-```
+No test touches a real drive. Scripts only run on temporary drive letters that point to temporary folders, and commands that clear drives are replaced. The application tests cancel every question about running a script or about the `C:` drive.
+
+To see which lines are not tested, run `cargo coverage`, then `cargo coverage-report --html --open`.
+
+### Security scans
+
+GitHub runs these on every pull request and once a week:
+
+- **Dependencies:** `cargo-deny` looks for known vulnerabilities, abandoned packages and unexpected licenses. The settings are in `deny.toml`. To run it yourself, use `cargo deny check`.
+- **Code:** CodeQL looks for risky code. The results are on the **Security** tab on GitHub.
+
+Dependabot also opens pull requests for new versions of the dependencies.
+
+### Files
 
 | Path | Contents |
 | --- | --- |
@@ -77,7 +99,11 @@ cargo test -- --ignored command_windows
 | `src\messages.rs` | Message box texts |
 | `src\ui` | Windows, controls and dialogs |
 | `build.rs` | Icon, version information and manifest |
-| `.github\workflows` | Automatic checks and releases |
+| `tests` | Tests of the real application, and helpers for all tests |
+| `.cargo\config.toml` | The `cargo coverage` commands |
+| `.config\nextest.toml` | Test settings |
+| `deny.toml` | Dependency scan settings |
+| `.github` | Automatic checks, scans, updates and releases |
 
 ## FAQs
 
