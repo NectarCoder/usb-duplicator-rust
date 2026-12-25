@@ -1,5 +1,6 @@
 //! Tests of `source.rs`.
 
+use proptest::prelude::*;
 use rstest::rstest;
 
 use super::*;
@@ -56,4 +57,29 @@ fn empty_paths_are_rejected(#[case] input: &str) {
 #[case::line_break("D:\\a\nb")]
 fn unusable_paths_are_rejected(#[case] input: &str) {
     assert_eq!(Source::from_input(input), Err(SourceError::Invalid));
+}
+
+/// Random text, and text that starts like a real path.
+fn any_input() -> impl Strategy<Value = String> {
+    prop_oneof![
+        any::<String>(),
+        "[a-zA-Z]:[\\\\/].{0,20}",
+        "\\\\\\\\[a-z]{1,4}\\\\[a-z]{1,4}.{0,20}",
+    ]
+}
+
+proptest! {
+    #[test]
+    fn accepted_paths_are_safe_and_normalised(input in any_input(), is_file in any::<bool>()) {
+        // Does not look for the file, because random network paths would take forever.
+        if let Ok(source) = Source::new(&input, |_| is_file) {
+            let path = source.path();
+            prop_assert!(Path::new(&path).is_absolute(), "{}", path);
+            prop_assert!(!path.chars().any(is_forbidden), "{}", path);
+            prop_assert!(!path.contains('/'), "{}", path);
+            prop_assert!(!path.ends_with('\\') || path.len() == 3, "{}", path);
+            let first = path.chars().next().unwrap().to_ascii_uppercase();
+            prop_assert_eq!(source.drive(), Some(first).filter(|c| *c != '\\'));
+        }
+    }
 }

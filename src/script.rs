@@ -171,4 +171,6 @@ fn escape(path: &str) -> String {
 }
 
 #[cfg(test)]
+mod random_tests;
+#[cfg(test)]
 mod tests;

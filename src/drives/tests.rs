@@ -1,5 +1,6 @@
 //! Tests of `drives.rs`.
 
+use proptest::{prelude::*, sample::subsequence};
 use rstest::rstest;
 
 use super::*;
@@ -47,4 +48,26 @@ fn lists_have_one_drive_per_line() {
 fn labels_keep_their_order() {
     assert_eq!(from_labels(&["G:", "C:", "E:"]), ['G', 'C', 'E']);
     assert!(from_labels::<&str>(&[]).is_empty());
+}
+
+proptest! {
+    #[test]
+    fn any_input_gives_sorted_letters(input in prop_oneof![any::<String>(), "[a-zA-Z0-9, ßı;:]{0,40}"]) {
+        let drives = parse_manual_input(&input);
+        prop_assert!(drives.iter().all(char::is_ascii_uppercase));
+        prop_assert!(drives.is_sorted_by(|a, b| a < b), "{:?}", drives); // no duplicates
+    }
+
+    #[test]
+    fn entered_letters_are_never_lost(
+        letters in subsequence(('A'..='Z').collect::<Vec<_>>(), 0..=26).prop_shuffle(),
+        lower_case in any::<bool>(),
+    ) {
+        let entries: Vec<String> = letters.iter().map(char::to_string).collect();
+        let input = entries.join(", ");
+        let drives = parse_manual_input(&if lower_case { input.to_lowercase() } else { input });
+        let mut expected = letters;
+        expected.sort_unstable();
+        prop_assert_eq!(drives, expected);
+    }
 }
