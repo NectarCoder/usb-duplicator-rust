@@ -1,0 +1,46 @@
+# Looks for risky code in the application and in the workflows. The results are on the Security
+# tab on GitHub.
+name: CodeQL
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  # The rules get better over time, even if the code does not change.
+  schedule:
+    - cron: "47 6 * * 1" # every Monday
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze ${{ matrix.language }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # to show the results on the Security tab
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: rust
+            os: windows-latest # build.rs needs the Windows SDK
+          - language: actions
+            os: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prepare CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+
+      - name: Analyze the code
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
