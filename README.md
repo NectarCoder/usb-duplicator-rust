@@ -29,7 +29,7 @@ Each time the application starts, it creates a log in `logs` in the folder that 
 
 - **File names** are the local start time, such as `2026-12-23 18-05-09.log`.
 - **Normal entries and errors** are in the same file, marked `DEBUG`, `INFO`, `WARN` or `ERROR`. To find problems, search for `ERROR`.
-- **Copying** is not logged. Its results are shown in the Command Prompt windows.
+- **Copying** is _not_ logged. Its results are shown in the Command Prompt windows.
 
 ## Development
 
