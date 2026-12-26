@@ -157,18 +157,32 @@ impl Dialog {
     }
 
     /// Enters a path in a "Browse" or "Save as" dialog and confirms it.
-    fn choose_path(self, path: &Path) {
+    ///
+    /// When `has_default_name` is true, waits until the dialog finishes filling its default file
+    /// name before replacing it.
+    fn choose_path(self, path: &Path, has_default_name: bool) {
         const FILE_NAME_IDS: [u16; 2] = [1148, 1001]; // in "Browse" and in "Save as"
         let file_name = wait_for("the text box for the file name", || {
             controls(&self.0).into_iter().find(|control| {
+                // Skip hidden Edit controls such as the address bar, which also uses ID 1001 on
+                // Windows Server.
                 control.has_class("Edit")
+                    && control.0.IsWindowVisible()
+                    && control.0.IsWindowEnabled()
                     && control
                         .0
                         .GetDlgCtrlID()
                         .is_ok_and(|id| FILE_NAME_IDS.contains(&id))
+                    && control
+                        .0
+                        .GetParent()
+                        .is_ok_and(|parent| Control(parent).has_class("ComboBox"))
+                    && (!has_default_name || !control.text().is_empty())
             })
         });
-        file_name.set_text(path.to_str().unwrap());
+        let path = path.to_str().unwrap();
+        file_name.set_text(path);
+        assert_eq!(file_name.text(), path);
         self.close_with(co::DLGID::OK.raw());
     }
 
@@ -316,7 +330,7 @@ impl App {
     /// Selects a file with "Browse File..." and returns the source path that was entered.
     pub fn browse_file(&self, path: &Path, source: &Control) -> String {
         self.click_opens("Browse File...", "Get File Path")
-            .choose_path(path);
+            .choose_path(path, false);
         wait_for("the source is entered", || {
             Some(source.text()).filter(|text| !text.is_empty())
         })
@@ -325,12 +339,18 @@ impl App {
     /// Saves the script and returns the contents of the file. Call this only once per test.
     pub fn save(&self, path: &Path) -> String {
         self.click_opens("Save Output to File...", "Save as...")
-            .choose_path(path);
+            .choose_path(path, true);
         // The dialog closes before the file is written.
         wait_for("the script is saved", || {
             self.log().contains("script saved").then_some(())
         });
-        fs::read_to_string(path).unwrap()
+        fs::read_to_string(path).unwrap_or_else(|error| {
+            panic!(
+                "could not read {}: {error}\nlog:\n{}",
+                path.display(),
+                self.log()
+            )
+        })
     }
 
     pub fn choose_menu(&self, entry: Menu) {
