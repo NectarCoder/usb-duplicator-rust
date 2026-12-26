@@ -2,12 +2,12 @@
 
 mod dialogs;
 mod file_dialogs;
-mod images;
+pub mod images;
 mod layout;
 mod main_window;
 mod menu;
-mod scale;
-mod text;
+pub mod scale;
+pub mod text;
 mod theme;
 mod tooltips;
 

@@ -16,6 +16,8 @@ winsafe = { version = "=0.0.29", features = ["gui", "ole", "shell"] }
 winresource = "0.1.34"
 
 [dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+rstest = { version = "0.29.1", default-features = false }
 tempfile = "3.27.0"
 
 [package.metadata.winresource]

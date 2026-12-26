@@ -29,7 +29,8 @@ Tags are the version with a `v` in front, such as `v2.0.0-beta.1`. `Cargo.toml` 
 
 | You do this | GitHub Actions does this |
 | --- | --- |
-| Open or update a pull request into `dev` or `main` | Runs the checks from the [README](README.md#development) and shows the result on the pull request |
+| Open or update a pull request into `dev` or `main` | Runs the checks and security scans from [DEVELOPMENT.md](DEVELOPMENT.md) and shows the results on the pull request. The checks fail if the tests cover less than 70% of the code. |
+| Nothing, every week | Repeats the security scans, and opens pull requests into `dev` for new versions of the dependencies |
 | Push a version tag | Makes sure that the tag matches `Cargo.toml`, builds the `.exe`, and creates a draft release with the changelog section and the `.exe`. Betas and release candidates are marked as pre-releases. |
 
 Choosing the version, writing the changelog, merging, tagging and publishing the draft are always done by hand. The commit in the About window and log is added by `build.rs` in every build.
