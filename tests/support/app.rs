@@ -158,37 +158,78 @@ impl Dialog {
 
     /// Enters a path in a "Browse" or "Save as" dialog and confirms it.
     ///
-    /// When `has_default_name` is true, waits until the dialog finishes filling its default file
-    /// name before replacing it.
+    /// When `has_default_name` is true, waits until the dialog has filled in its default file name
+    /// before replacing it.
     fn choose_path(self, path: &Path, has_default_name: bool) {
-        const FILE_NAME_IDS: [u16; 2] = [1148, 1001]; // in "Browse" and in "Save as"
-        let file_name = wait_for("the text box for the file name", || {
-            controls(&self.0).into_iter().find(|control| {
-                // Skip hidden Edit controls such as the address bar, which also uses ID 1001 on
-                // Windows Server.
-                control.has_class("Edit")
-                    && control.0.IsWindowVisible()
-                    && control.0.IsWindowEnabled()
-                    && control
-                        .0
-                        .GetDlgCtrlID()
-                        .is_ok_and(|id| FILE_NAME_IDS.contains(&id))
-                    && control
-                        .0
-                        .GetParent()
-                        .is_ok_and(|parent| Control(parent).has_class("ComboBox"))
-                    && (!has_default_name || !control.text().is_empty())
-            })
-        });
         let path = path.to_str().unwrap();
-        file_name.set_text(path);
-        assert_eq!(file_name.text(), path);
+        wait_for("the path is entered", || {
+            // The dialog is already visible while Windows still builds it. A path that is entered
+            // too early can be replaced by the default name, so it also has to stay there.
+            self.wait_until_settled();
+            let file_name = self.file_name()?;
+            let text = file_name.text();
+            if text == path {
+                return Some(());
+            }
+            if !has_default_name || !text.is_empty() {
+                file_name.set_text(path);
+            }
+            None
+        });
         self.close_with(co::DLGID::OK.raw());
     }
 
+    /// The text box for the file name in a "Browse" or "Save as" dialog.
+    fn file_name(&self) -> Option<Control> {
+        const FILE_NAME_IDS: [u16; 2] = [1148, 1001]; // in "Browse" and in "Save as"
+        controls(&self.0).into_iter().find(|control| {
+            // Skip hidden Edit controls such as the address bar, which also uses ID 1001 on
+            // Windows Server.
+            control.has_class("Edit")
+                && control.0.IsWindowVisible()
+                && control.0.IsWindowEnabled()
+                && control
+                    .0
+                    .GetDlgCtrlID()
+                    .is_ok_and(|id| FILE_NAME_IDS.contains(&id))
+                && control
+                    .0
+                    .GetParent()
+                    .is_ok_and(|parent| Control(parent).has_class("ComboBox"))
+        })
+    }
+
+    /// Waits until no control was added, removed, shown, hidden, enabled or disabled for half a
+    /// second.
+    fn wait_until_settled(&self) {
+        let state = || -> Vec<_> {
+            controls(&self.0)
+                .iter()
+                .map(|Control(window)| {
+                    (
+                        window.ptr() as usize,
+                        window.IsWindowVisible(),
+                        window.IsWindowEnabled(),
+                    )
+                })
+                .collect()
+        };
+        wait_for("the dialog stops changing", || {
+            let before = state();
+            let settled = (0..50).all(|_| {
+                thread::sleep(Duration::from_millis(10));
+                state() == before
+            });
+            settled.then_some(())
+        });
+    }
+
     fn close_with(self, button: u16) {
+        let title = self.0.GetWindowText().unwrap_or_default();
         post(&self.0, co::WM::COMMAND, usize::from(button));
-        wait_for("the window closes", || (!self.0.IsWindow()).then_some(()));
+        wait_for(&format!("the window {title:?} closes"), || {
+            (!self.0.IsWindow()).then_some(())
+        });
     }
 }
 
