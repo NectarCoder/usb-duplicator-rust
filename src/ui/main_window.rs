@@ -823,9 +823,9 @@ impl Controls {
         }
     }
 
-    /// Shows an error and returns `true` if the source drive is one of the destination drives.
-    fn reject_same_drive(&self, source: Option<char>, drives: &[char]) -> AnyResult<bool> {
-        let same = source.is_some_and(|letter| drives.contains(&letter));
+    /// Shows an error and returns `true` if the source overlaps any of the destination drives.
+    fn reject_same_drive(&self, source: Option<&Source>, drives: &[char]) -> AnyResult<bool> {
+        let same = source.is_some_and(|source| source.conflicts_with_drives(drives));
         if same {
             self.error("Set Destination Drive Error", messages::SAME_DRIVE_ERROR)?;
         }
@@ -835,11 +835,9 @@ impl Controls {
     /// Reads the manually entered letters. Returns `None` if they include the source drive.
     fn process_manual_input(&self) -> AnyResult<Option<Vec<char>>> {
         // "Process" also works before a source is entered.
-        let source = Source::from_input(&text::read(self.source.hwnd())?)
-            .ok()
-            .and_then(|source| source.drive());
+        let source = Source::from_input(&text::read(self.source.hwnd())?).ok();
         let drives = drives::parse_manual_input(&text::read(self.manual.input.hwnd())?);
-        if self.reject_same_drive(source, &drives)? {
+        if self.reject_same_drive(source.as_ref(), &drives)? {
             return Ok(None);
         }
         self.manual
@@ -859,7 +857,7 @@ impl Controls {
             Some(1) => self.lists.chosen()?,
             _ => self.check_boxes.checked(),
         };
-        Ok((!self.reject_same_drive(source.drive(), &drives)?).then_some(drives))
+        Ok((!self.reject_same_drive(Some(source), &drives)?).then_some(drives))
     }
 
     /// Generates the script and shows it in the preview.

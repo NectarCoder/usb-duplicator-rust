@@ -1,0 +1,11 @@
+# Shortcuts for the commands in DEVELOPMENT.md.
+#
+# Tests do not count as covered code. cargo-llvm-cov normally leaves them out by itself, but not in
+# a folder that was opened with a small drive letter, such as c:\.
+[alias]
+coverage = [
+    "llvm-cov", "nextest", "--locked", "--profile", "ci", "--run-ignored", "all",
+    "--ignore-filename-regex", '[\\/]tests[\\/]',
+    "--fail-under-lines", "70",
+]
+coverage-report = ["llvm-cov", "report", "--ignore-filename-regex", '[\\/]tests[\\/]']

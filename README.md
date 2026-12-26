@@ -31,55 +31,9 @@ Each time the application starts, it creates a log in `logs` in the folder that 
 - **Normal entries and errors** are in the same file, marked `DEBUG`, `INFO`, `WARN` or `ERROR`. To find problems, search for `ERROR`.
 - **Copying** is not logged. Its results are shown in the Command Prompt windows.
 
-## Build
-
-1. Install Rust and the Visual Studio Build Tools (MSVC and the Windows SDK):
-   ```sh
-   winget install --id Rustlang.Rustup --source winget --exact --accept-source-agreements --accept-package-agreements
-   winget install --id Microsoft.VisualStudio.BuildTools --source winget --exact --force --accept-source-agreements --accept-package-agreements --override "--passive --wait --norestart --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.28000"
-   ```
-2. Open a new terminal, so that it finds `cargo`.
-3. Build the application:
-   ```sh
-   cargo build --release
-   ```
-   This creates `target\release\usb-duplicator.exe`, which runs on its own without any other files.
-
 ## Development
 
-These checks must pass before every commit:
-
-```sh
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-```
-
-`tests\fixtures` contains output recorded from the Java version. The tests use it to make sure that manually entered drive letters are read the same way.
-
-Some tests run generated scripts in Command Prompt, on temporary drive letters that point to temporary folders. The commands that clear drives are replaced, so no drive is ever cleared. Run them on request:
-
-```sh
-cargo test -- --ignored script_runs
-```
-
-Another test opens real Command Prompt windows to check that they stay open. It only runs harmless `ECHO` commands. Run it on request, then close the windows by hand:
-
-```sh
-cargo test -- --ignored command_windows
-```
-
-| Path | Contents |
-| --- | --- |
-| `src\drives.rs` | Drive letter parsing and safety checks |
-| `src\source.rs` | Source path checks |
-| `src\script.rs` | Script generation |
-| `src\files.rs` | Saving and running scripts |
-| `src\logging.rs` | Log files |
-| `src\messages.rs` | Message box texts |
-| `src\ui` | Windows, controls and dialogs |
-| `build.rs` | Icon, version information and manifest |
-| `.github\workflows` | Automatic checks and releases |
+See the [Development Guide](DEVELOPMENT.md) for build instructions, running tests and coverage, debugging, security scans, and the project layout. For versioning and releases, see [RELEASING.md](RELEASING.md).
 
 ## FAQs
 

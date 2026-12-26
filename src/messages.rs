@@ -1,7 +1,7 @@
 //! Message box texts. Most are copied unchanged from the Java version.
 
-/// Source and destination are on the same drive.
-pub const SAME_DRIVE_ERROR: &str = "ERROR: Drive letter verifier has detected that the source and destination letters are the same. \n\nEnsure that the source drive is not listed as a destination drive. \n\nPlease try again.";
+/// Source and destination point to the same drive or folder.
+pub const SAME_DRIVE_ERROR: &str = "ERROR: Drive letter verifier has detected that the source and a destination point to the same drive or folder. \n\nEnsure that the source drive is not listed as a destination drive. \n\nPlease try again.";
 
 /// Help for "Clear Existing USB Data".
 pub const CLEAR_USB_INFO: &str = "Enabling clear USB data adds some extra statements to delete (NOT format) existing data, if any, on the destination drives. The dropbox includes options to either clear all the USBs and then start copying, or clear and copy to each USB one after another.\n\nIf it is disabled, files that are already on the destination drives are kept. Only files with the same name as a source file are overwritten.";
@@ -36,7 +36,7 @@ pub const PREVIEW_EMPTY_ERROR: &str =
     "ERROR: The preview is empty. \n\nPlease fill in all the information and click [Apply] first.";
 
 /// The name of the batch number file cannot be used.
-pub const BATCH_NAME_ERROR: &str = "ERROR: The output file name for the batch number is not valid. \n\nPlease enter a file name without a folder, such as BATCHNO.GVA. It cannot be the name of the source file, and cannot contain any of these characters: \\ / : * ? \" < > | %";
+pub const BATCH_NAME_ERROR: &str = "ERROR: The output file name for the batch number is not valid. \n\nPlease enter a file name without a folder, such as BATCHNO.GVA. It cannot be the name of the source file or end with a dot, and cannot contain any of these characters: \\ / : * ? \" < > | %";
 
 /// Shown next to the checkboxes and lists when `C:` is selected.
 pub const C_DRIVE_SELECTED: &str = "WARNING: You have selected the 'C:' letter. By default, the 'C:' drive is the system disk on Windows - continuing can potentially erase your system drive!";
