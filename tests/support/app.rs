@@ -77,6 +77,14 @@ impl Control {
         send(&self.0, co::WM::SETTEXT, 0, text.as_ptr() as isize);
     }
 
+    /// Replaces the text of a text box one character at a time, like a keyboard does.
+    fn type_text(&self, text: &str) {
+        send(&self.0, co::EM::SETSEL.into(), 0, -1); // everything
+        for unit in text.encode_utf16() {
+            send(&self.0, co::WM::CHAR, unit.into(), 1);
+        }
+    }
+
     /// Clicks a button and waits until the application has reacted. Use [`App::click_opens`] if the
     /// click opens another window.
     pub fn click(&self) {
@@ -149,42 +157,48 @@ impl Dialog {
             .into_iter()
             .find(|control| control.has_class("Button") && control.text() == "OK")
             .expect("the window has an OK button");
-        self.close_with(button.0.GetDlgCtrlID().unwrap());
+        self.close_with(button.0.GetDlgCtrlID().unwrap(), "");
     }
 
     pub fn cancel(self) {
-        self.close_with(co::DLGID::CANCEL.raw());
+        self.close_with(co::DLGID::CANCEL.raw(), "");
     }
 
-    /// Enters a path in a "Browse" or "Save as" dialog and confirms it.
+    /// Enters a path in a "Browse" or "Save as" dialog and confirms it. Returns a description of
+    /// the text boxes, which helps to find out why a dialog used another path.
     ///
-    /// When `has_default_name` is true, waits until the dialog has filled in its default file name
-    /// before replacing it.
-    fn choose_path(self, path: &Path, has_default_name: bool) {
+    /// `default_name` is the start of the file name that the dialog suggests, if it does.
+    fn choose_path(self, path: &Path, default_name: Option<&str>) -> String {
         let path = path.to_str().unwrap();
-        wait_for("the path is entered", || {
-            // The dialog is already visible while Windows still builds it. A path that is entered
-            // too early can be replaced by the default name, so it also has to stay there.
-            self.wait_until_settled();
-            let file_name = self.file_name()?;
-            let text = file_name.text();
-            if text == path {
+        // The dialog is already visible while Windows still builds it.
+        self.wait_until_settled();
+        let what = format!("the path is entered in one of\n{}", self.text_boxes());
+        wait_for(&what, || {
+            let file_name = self.file_name(path, default_name)?;
+            if file_name.text() == path {
                 return Some(());
             }
-            if !has_default_name || !text.is_empty() {
+            if default_name.is_some() {
+                // On Windows Server, the dialog shows a path from `set_text`, but still saves to
+                // the default name. Type it and leave the text box, like a person would.
+                file_name.type_text(path);
+                self.focus_ok();
+            } else {
                 file_name.set_text(path);
             }
+            self.wait_until_settled(); // the path has to stay there
             None
         });
-        self.close_with(co::DLGID::OK.raw());
+        let text_boxes = self.text_boxes();
+        self.close_with(co::DLGID::OK.raw(), &text_boxes);
+        text_boxes
     }
 
-    /// The text box for the file name in a "Browse" or "Save as" dialog.
-    fn file_name(&self) -> Option<Control> {
+    /// The text box for the file name in a "Browse" or "Save as" dialog. It contains the default
+    /// name or the path that was already entered.
+    fn file_name(&self, path: &str, default_name: Option<&str>) -> Option<Control> {
         const FILE_NAME_IDS: [u16; 2] = [1148, 1001]; // in "Browse" and in "Save as"
         controls(&self.0).into_iter().find(|control| {
-            // Skip hidden Edit controls such as the address bar, which also uses ID 1001 on
-            // Windows Server.
             control.has_class("Edit")
                 && control.0.IsWindowVisible()
                 && control.0.IsWindowEnabled()
@@ -196,7 +210,39 @@ impl Dialog {
                     .0
                     .GetParent()
                     .is_ok_and(|parent| Control(parent).has_class("ComboBox"))
+                // The text box of any combo box can have the ID 1001, such as the address bar.
+                && default_name.is_none_or(|name| {
+                    let text = control.text();
+                    text == path || text.starts_with(name)
+                })
         })
+    }
+
+    /// Moves the keyboard focus to the "Open" or "Save" button.
+    fn focus_ok(&self) {
+        let button = controls(&self.0)
+            .into_iter()
+            .find(|control| {
+                control.has_class("Button") && control.0.GetDlgCtrlID() == Ok(co::DLGID::OK.raw())
+            })
+            .expect("the dialog has a button to confirm it");
+        send(&self.0, co::WM::NEXTDLGCTL, button.0.ptr() as usize, 1);
+    }
+
+    /// Describes all text boxes, one per line.
+    fn text_boxes(&self) -> String {
+        controls(&self.0)
+            .iter()
+            .filter(|control| control.has_class("Edit"))
+            .map(|control| {
+                format!(
+                    "  ID {:?}, visible: {}, text: {:?}\n",
+                    control.0.GetDlgCtrlID(),
+                    control.0.IsWindowVisible(),
+                    control.text()
+                )
+            })
+            .collect()
     }
 
     /// Waits until no control was added, removed, shown, hidden, enabled or disabled for half a
@@ -224,12 +270,12 @@ impl Dialog {
         });
     }
 
-    fn close_with(self, button: u16) {
+    /// Closes the window with a button. `details` are shown if it stays open.
+    fn close_with(self, button: u16, details: &str) {
         let title = self.0.GetWindowText().unwrap_or_default();
+        let what = format!("the window {title:?} closes\n{details}");
         post(&self.0, co::WM::COMMAND, usize::from(button));
-        wait_for(&format!("the window {title:?} closes"), || {
-            (!self.0.IsWindow()).then_some(())
-        });
+        wait_for(&what, || (!self.0.IsWindow()).then_some(()));
     }
 }
 
@@ -371,7 +417,7 @@ impl App {
     /// Selects a file with "Browse File..." and returns the source path that was entered.
     pub fn browse_file(&self, path: &Path, source: &Control) -> String {
         self.click_opens("Browse File...", "Get File Path")
-            .choose_path(path, false);
+            .choose_path(path, None);
         wait_for("the source is entered", || {
             Some(source.text()).filter(|text| !text.is_empty())
         })
@@ -379,15 +425,16 @@ impl App {
 
     /// Saves the script and returns the contents of the file. Call this only once per test.
     pub fn save(&self, path: &Path) -> String {
-        self.click_opens("Save Output to File...", "Save as...")
-            .choose_path(path, true);
+        let text_boxes = self
+            .click_opens("Save Output to File...", "Save as...")
+            .choose_path(path, Some("Duplication File"));
         // The dialog closes before the file is written.
         wait_for("the script is saved", || {
             self.log().contains("script saved").then_some(())
         });
         fs::read_to_string(path).unwrap_or_else(|error| {
             panic!(
-                "could not read {}: {error}\nlog:\n{}",
+                "could not read {}: {error}\ntext boxes:\n{text_boxes}log:\n{}",
                 path.display(),
                 self.log()
             )
