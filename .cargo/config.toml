@@ -9,3 +9,7 @@ coverage = [
     "--fail-under-lines", "70",
 ]
 coverage-report = ["llvm-cov", "report", "--ignore-filename-regex", '[\\/]tests[\\/]']
+
+# Builds the Visual C++ runtime into the .exe. A fresh Windows installation does not include it.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

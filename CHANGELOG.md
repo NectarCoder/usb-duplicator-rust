@@ -6,6 +6,7 @@ Notable changes to USB Duplicator, newest version first. The format is based on 
 
 ### Fixed
 
+- The application starts on computers without the Microsoft Visual C++ Redistributable, such as a fresh installation of Windows. Before, it could fail with an error that `VCRUNTIME140.dll` was not found.
 - **Run Instantly** now launches Windows' own `cmd.exe` by full path and prevents Command Prompt from running a planted `robocopy` or `cmd` file in the application folder.
 - Destination drives that alias the source through local network shares (such as `\\localhost\E$\Media`), `SUBST` drives, mapped network drives, or NTFS junctions are now rejected so the source cannot be erased.
 - The source file can no longer be overwritten by a batch number file with the same name and a dot at the end, such as `song.mp3.`.
