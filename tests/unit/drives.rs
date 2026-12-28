@@ -2,9 +2,7 @@
 
 use proptest::{prelude::*, sample::subsequence};
 use rstest::rstest;
-use usb_duplicator::drives::{
-    C_DRIVE_ENTERED, format_list, from_labels, manual_c_drive_warning, parse_manual_input,
-};
+use usb_duplicator::drives::{c_drive_warning, format_list, from_labels, parse_manual_input};
 
 #[rstest]
 #[case::several("x,y,z", "XYZ")]
@@ -31,12 +29,8 @@ use usb_duplicator::drives::{
 fn manual_input(#[case] input: &str, #[case] letters: &str) {
     let drives = parse_manual_input(input);
     assert_eq!(drives.iter().collect::<String>(), letters);
-    let warning = if letters.contains('C') {
-        C_DRIVE_ENTERED
-    } else {
-        ""
-    };
-    assert_eq!(manual_c_drive_warning(&drives), warning);
+    let warning = if letters.contains('C') { "careful" } else { "" };
+    assert_eq!(c_drive_warning(&drives, "careful"), warning);
 }
 
 #[test]

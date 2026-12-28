@@ -115,7 +115,7 @@ To run Checks and Security locally, use the commands in [Checks Before Every Com
 | `src\files.rs` | Saving and running scripts |
 | `src\logging.rs` | Log files |
 | `src\messages.rs` | Message box texts |
-| `src\ui` | Windows, controls and dialogs. `main_window.rs` connects them to the logic. |
+| `src\ui` | Windows, controls and dialogs. `main_window.rs` connects them to the logic, `panes.rs` contains the three ways to choose the drives. |
 | `assets` | App icon and the images shown in the app |
 | `build.rs` | Icon, version information and manifest |
 | `tests` | All tests: `tests\unit` for unit, random and script tests; `tests\app.rs` for real-app tests; `tests\support` for helpers |

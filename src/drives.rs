@@ -1,8 +1,5 @@
 //! Drive letter parsing and safety checks.
 
-/// Shown when the manually entered letters include the system drive.
-pub const C_DRIVE_ENTERED: &str = "WARNING: Drive letter verifier has detected that you have entered the 'C:' letter. By default, the 'C:' drive is the system disk on Windows - continuing can potentially erase your system drive!";
-
 /// Parses comma-separated drive letters, e.g. `x, y,z`.
 ///
 /// Anything that is not a single letter is dropped. The result is sorted and has no duplicates.
@@ -43,10 +40,10 @@ pub fn contains_c_drive(drives: &[char]) -> bool {
     drives.contains(&'C')
 }
 
-/// Returns the warning for manually entered letters, or an empty string if `C:` is not used.
-pub fn manual_c_drive_warning(drives: &[char]) -> &'static str {
+/// Returns `warning` if the system drive is among the destinations, or an empty string.
+pub fn c_drive_warning(drives: &[char], warning: &'static str) -> &'static str {
     if contains_c_drive(drives) {
-        C_DRIVE_ENTERED
+        warning
     } else {
         ""
     }

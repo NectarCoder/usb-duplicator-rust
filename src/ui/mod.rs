@@ -6,6 +6,7 @@ pub mod images;
 mod layout;
 mod main_window;
 mod menu;
+mod panes;
 pub mod scale;
 pub mod text;
 mod theme;

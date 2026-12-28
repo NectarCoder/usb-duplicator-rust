@@ -38,5 +38,8 @@ pub const PREVIEW_EMPTY_ERROR: &str =
 /// The name of the batch number file cannot be used.
 pub const BATCH_NAME_ERROR: &str = "ERROR: The output file name for the batch number is not valid. \n\nPlease enter a file name without a folder, such as BATCHNO.GVA. It cannot be the name of the source file or end with a dot, and cannot contain any of these characters: \\ / : * ? \" < > | %";
 
+/// Shown next to the manually entered letters if they include `C:`.
+pub const C_DRIVE_ENTERED: &str = "WARNING: Drive letter verifier has detected that you have entered the 'C:' letter. By default, the 'C:' drive is the system disk on Windows - continuing can potentially erase your system drive!";
+
 /// Shown next to the checkboxes and lists when `C:` is selected.
 pub const C_DRIVE_SELECTED: &str = "WARNING: You have selected the 'C:' letter. By default, the 'C:' drive is the system disk on Windows - continuing can potentially erase your system drive!";
