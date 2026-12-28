@@ -164,7 +164,7 @@ fn planted_robocopy_in_app_folder_is_ignored() {
 #[test]
 #[ignore = "opens Command Prompt windows that must be closed by hand"]
 fn command_windows_stay_open() {
-    let dir = std::env::temp_dir().join("usb-duplicator-window-test");
+    let dir = env::temp_dir().join("usb-duplicator-window-test");
     fs::create_dir_all(&dir).unwrap();
     run(
         &dir,

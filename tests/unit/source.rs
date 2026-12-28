@@ -222,19 +222,19 @@ fn share_registry_entry_extracts_path(#[case] entries: &str, #[case] path: Optio
     assert_eq!(parse_share_registry_path(&raw).as_deref(), path);
 }
 
+#[rstest]
+#[case::localhost("localhost")]
+#[case::loopback_ipv4("127.0.0.1")]
+#[case::loopback_ipv6("0--1.ipv6-literal.net")]
+#[case::computer_name(&GetComputerName().unwrap())]
+fn local_admin_shares_conflict_with_real_windows_lookup(#[case] host: &str) {
+    let source = test_folder(&format!(r"\\{host}\E$\Media"));
+    assert!(source.conflicts_with_drives(&['E']));
+    assert!(!source.conflicts_with_drives(&['Z']));
+}
+
 #[test]
-fn local_admin_shares_conflict_with_real_windows_lookup() {
-    let pc = GetComputerName().unwrap();
-    for source in [
-        r"\\localhost\E$\Media".to_owned(),
-        r"\\127.0.0.1\E$\Media".to_owned(),
-        r"\\0--1.ipv6-literal.net\E$\Media".to_owned(),
-        format!(r"\\{pc}\E$\Media"),
-    ] {
-        let parsed = test_folder(&source);
-        assert!(parsed.conflicts_with_drives(&['E']), "{source}");
-        assert!(!parsed.conflicts_with_drives(&['Z']), "{source}");
-    }
+fn unknown_local_shares_do_not_conflict() {
     let unknown_share = test_folder(r"\\localhost\usb_duplicator_missing_share_xyz\sub");
     assert!(!unknown_share.conflicts_with_drives(&['E']));
 }

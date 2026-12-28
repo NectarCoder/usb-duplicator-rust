@@ -1,6 +1,7 @@
 //! Tests of the `ui` helper modules.
 
 mod images {
+    use rstest::rstest;
     use usb_duplicator::ui::images::scale;
 
     #[test]
@@ -17,32 +18,44 @@ mod images {
         assert_eq!(scale(&rgba, (2, 2), 2, true)[4..8], [255, 255, 255, 255]);
     }
 
-    #[test]
-    fn plain_colours_survive_scaling() {
+    #[rstest]
+    #[case::one_pixel(1)]
+    #[case::smaller(3)]
+    #[case::same_size(4)]
+    #[case::larger(9)]
+    fn plain_colours_survive_scaling(#[case] size: usize) {
         let rgba = [200, 100, 50, 255].repeat(16);
-        for size in [1, 3, 4, 9] {
-            let scaled = scale(&rgba, (4, 4), size, false);
-            assert_eq!(scaled, [50, 100, 200, 255].repeat(size * size));
-        }
+        let scaled = scale(&rgba, (4, 4), size, false);
+        assert_eq!(scaled, [50, 100, 200, 255].repeat(size * size));
     }
 }
 
 mod scale {
+    use rstest::rstest;
     use usb_duplicator::ui::scale::fitting_dpi;
 
-    #[test]
-    fn scaling_is_only_reduced_if_needed() {
-        let client = (1097, 707);
-        // Full HD at 100% and 125%.
-        assert_eq!(fitting_dpi(96, client, (1904, 973)), 96);
-        assert_eq!(fitting_dpi(120, client, (1902, 948)), 120);
-        // Full HD at 150%, and 1366 x 768 at 100% and 125%.
-        for (dpi, available) in [(144, (1898, 922)), (96, (1350, 661)), (120, (1348, 636))] {
-            let reduced = fitting_dpi(dpi, client, available);
-            assert!(reduced < dpi);
-            assert!(client.0 * reduced / 96 <= available.0);
-            assert!(client.1 * reduced / 96 <= available.1);
-        }
+    /// Size of the contents of the main window.
+    const CLIENT: (i32, i32) = (1097, 707);
+
+    #[rstest]
+    #[case::full_hd_at_100_percent(96, (1904, 973))]
+    #[case::full_hd_at_125_percent(120, (1902, 948))]
+    fn scaling_is_kept_if_the_window_fits(#[case] dpi: i32, #[case] available: (i32, i32)) {
+        assert_eq!(fitting_dpi(dpi, CLIENT, available), dpi);
+    }
+
+    #[rstest]
+    #[case::full_hd_at_150_percent(144, (1898, 922))]
+    #[case::small_screen_at_100_percent(96, (1350, 661))]
+    #[case::small_screen_at_125_percent(120, (1348, 636))]
+    fn scaling_is_reduced_if_the_window_is_too_large(
+        #[case] dpi: i32,
+        #[case] available: (i32, i32),
+    ) {
+        let reduced = fitting_dpi(dpi, CLIENT, available);
+        assert!(reduced < dpi);
+        assert!(CLIENT.0 * reduced / 96 <= available.0);
+        assert!(CLIENT.1 * reduced / 96 <= available.1);
     }
 }
 

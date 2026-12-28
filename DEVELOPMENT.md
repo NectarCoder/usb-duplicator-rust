@@ -53,6 +53,7 @@ To auto-format all Rust files, run `cargo fmt`.
 | **One specific test or module** | `tests\unit\*.rs` | `cargo test --locked <name>` (e.g. `percent_signs_are_escaped` or `drives`) |
 | **Safety rules**, with thousands of random paths, drives and options | `tests\unit\script_random.rs` | `cargo test --locked script_random` |
 | **Generated scripts**, executed in Command Prompt | `tests\unit\script.rs` | `cargo test --locked -- --ignored script_runs` |
+| **Instant runs**: two scripts in real Command Prompt windows, which close by themselves | `tests\unit\files.rs` | `cargo test --locked -- --ignored second_run` |
 | **The real application**: clicks its buttons, reads what it shows, and executes a saved script | `tests\app.rs` | `cargo nextest run --run-ignored all -E "binary(app)"` |
 | **Command Prompt windows** stay open. Close them by hand. | `tests\unit\files.rs` | `cargo test -- --ignored command_windows` |
 

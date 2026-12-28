@@ -28,7 +28,7 @@ pub enum Menu {
 }
 
 /// Waits until `find` returns something.
-fn wait_for<T>(what: &str, find: impl Fn() -> Option<T>) -> T {
+fn wait_for<T>(what: &str, mut find: impl FnMut() -> Option<T>) -> T {
     let start = Instant::now();
     loop {
         if let Some(found) = find() {
@@ -376,9 +376,9 @@ impl App {
 
     /// The red warning next to the destination drives, or an empty string.
     pub fn warning(&self) -> String {
-        let texts = self.visible("Edit").into_iter().map(|edit| edit.text());
-        texts
-            .into_iter()
+        self.visible("Edit")
+            .iter()
+            .map(Control::text)
             .find(|text| text.starts_with("WARNING"))
             .unwrap_or_default()
     }
@@ -457,17 +457,9 @@ impl App {
     }
 
     pub fn wait_until_closed(mut self) {
-        let start = Instant::now();
-        let status = loop {
-            if let Some(status) = self.process.try_wait().unwrap() {
-                break status;
-            }
-            assert!(
-                start.elapsed() < TIMEOUT,
-                "timed out: the application closes"
-            );
-            thread::sleep(Duration::from_millis(10));
-        };
+        let status = wait_for("the application closes", || {
+            self.process.try_wait().unwrap()
+        });
         assert!(status.success(), "{status}");
         let log = self.log();
         assert!(log.contains("app closed"), "{log}");

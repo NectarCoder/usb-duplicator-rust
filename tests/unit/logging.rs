@@ -2,6 +2,7 @@
 
 use std::{fs, io};
 
+use rstest::rstest;
 use usb_duplicator::logging::{
     LOG_DIR, MAX_LOGS, create_log, delete_old_logs, file_name, format_time, is_log_name, subscriber,
 };
@@ -16,9 +17,15 @@ fn times_are_easy_to_read() {
     let name = file_name(&time);
     assert_eq!(name, "2026-01-02 18-04-05.log");
     assert!(is_log_name(&name));
-    for other in ["notes.log", "2026-01-02.log", "2026-01-02 18-04-05.txt"] {
-        assert!(!is_log_name(other), "{other}");
-    }
+}
+
+#[rstest]
+#[case::other_name("notes.log")]
+#[case::without_a_time("2026-01-02.log")]
+#[case::other_extension("2026-01-02 18-04-05.txt")]
+#[case::letter_instead_of_a_digit("2026-01-02 18-04-0x.log")]
+fn other_files_are_not_logs(#[case] name: &str) {
+    assert!(!is_log_name(name));
 }
 
 #[test]
