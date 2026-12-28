@@ -11,8 +11,6 @@ use super::{
 /// Size of the contents of both windows.
 const SIZE: (i32, i32) = (435, 343);
 
-const STM_SETIMAGE: u32 = 0x0172;
-
 const WIKI_TEXT: &str = "The wiki is currently under development, it will be available in a future update.\r\n\r\nUntil then, hover your mouse over buttons or fields, and helpful tooltip suggestions will be displayed to you.";
 
 const ABOUT_TEXT: &str = "System Requirements:\r\nOperating System:            Windows 10 or later (64-bit only)\r\n\r\nAbout:\r\nThe purpose of this application is to easily create batch scripts that copy data to many USB devices for distribution. In general, it is tedious to go in each time and edit a batch script to change the path and destination drives without any error checking. All of the formatting, error checking, and safety measures are taken care of - the user simply has to provide details in an easy to use GUI. No learning curve needed.\r\n\r\n\r\nRefer to the README.md for information.";
@@ -54,7 +52,7 @@ pub fn show_about(parent: &gui::WindowMain) -> AnyResult<()> {
         // SAFETY: the parameters match the STM_SETIMAGE documentation, with IMAGE_BITMAP = 0.
         unsafe {
             logo.hwnd().SendMessage(msg::Wm {
-                msg_id: co::WM::from_raw(STM_SETIMAGE),
+                msg_id: co::STM::SETIMAGE.into(),
                 wparam: 0,
                 lparam: logo_image.ptr() as isize,
             });

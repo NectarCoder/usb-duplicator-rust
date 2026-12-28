@@ -39,25 +39,36 @@ pub fn load(png: &[u8], size: i32, on_white: bool) -> AnyResult<DeleteObjectGuar
 
 /// Creates a bitmap of `size` x `size` BGRA pixels.
 fn create_bitmap(bgra: &[u8], size: i32) -> SysResult<DeleteObjectGuard<HBITMAP>> {
+    assert_eq!(bgra.len(), size as usize * size as usize * 4);
+
     let mut info = BITMAPINFO::default();
     info.bmiHeader.biWidth = size;
     info.bmiHeader.biHeight = -size; // negative: the first row is at the top
     info.bmiHeader.biPlanes = 1;
     info.bmiHeader.biBitCount = 32;
 
-    assert_eq!(bgra.len(), size as usize * size as usize * 4);
-
     let mut bits = ptr::null_mut();
-    // SAFETY: `info` describes exactly `bgra.len()` bytes, which Windows allocates and returns in `bits`.
-    // The guard is the only owner of the new bitmap.
-    unsafe {
-        let handle = CreateDIBSection(ptr::null_mut(), &info, 0, &mut bits, ptr::null_mut(), 0);
-        if handle.is_null() || bits.is_null() {
-            return Err(GetLastError());
-        }
-        ptr::copy_nonoverlapping(bgra.as_ptr(), bits, bgra.len());
-        Ok(DeleteObjectGuard::new(HBITMAP::from_ptr(handle)))
+    // SAFETY: `info` and `bits` are valid for the call. The device context is only needed for
+    // bitmaps with a palette, and without a file mapping Windows allocates the pixels itself.
+    let handle = unsafe {
+        CreateDIBSection(
+            ptr::null_mut(),
+            &raw const info,
+            0,
+            &raw mut bits,
+            ptr::null_mut(),
+            0,
+        )
+    };
+    if handle.is_null() || bits.is_null() {
+        return Err(GetLastError());
     }
+    // SAFETY: the handle is a new bitmap, and the guard is its only owner.
+    let bitmap = unsafe { DeleteObjectGuard::new(HBITMAP::from_ptr(handle)) };
+    // SAFETY: `bits` points to the pixels of the new bitmap. These are `size` x `size` x 4 bytes,
+    // the same as in `bgra`.
+    unsafe { ptr::copy_nonoverlapping(bgra.as_ptr(), bits, bgra.len()) };
+    Ok(bitmap)
 }
 
 /// Scales RGBA pixels to a square of premultiplied BGRA pixels, using a triangle filter.

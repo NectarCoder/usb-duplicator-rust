@@ -1,6 +1,6 @@
 //! Tooltips. WinSafe has no wrapper for them, so this talks to the control directly.
 
-use std::{ffi::c_void, mem, ptr};
+use std::{ffi::c_void, ptr};
 
 use winsafe::{AtomStr, HWND, IdMenu, POINT, SIZE, SysResult, WString, co, msg};
 
@@ -42,13 +42,20 @@ pub fn add(owner: &HWND, tips: &[(&HWND, &str)]) -> SysResult<()> {
             None,
         )?
     };
-    // Line breaks only work when a maximum width is set.
-    send(&tooltip, TTM_SETMAXTIPWIDTH, 0x7fff);
+    // SAFETY: the message has no pointers.
+    unsafe {
+        // Line breaks only work when a maximum width is set.
+        tooltip.SendMessage(msg::Wm {
+            msg_id: co::WM::from_raw(TTM_SETMAXTIPWIDTH),
+            wparam: 0,
+            lparam: 0x7fff,
+        });
+    }
 
     for (control, text) in tips {
         let text = WString::from_str(*text);
         let info = ToolInfo {
-            size: u32::try_from(mem::size_of::<ToolInfo>()).expect("the struct is small"),
+            size: u32::try_from(size_of::<ToolInfo>()).expect("the struct is small"),
             flags: TTF_IDISHWND | TTF_SUBCLASS,
             window: owner.ptr(),
             id: control.ptr() as usize,
@@ -58,19 +65,15 @@ pub fn add(owner: &HWND, tips: &[(&HWND, &str)]) -> SysResult<()> {
             param: 0,
             reserved: ptr::null_mut(),
         };
-        // `info` and `text` outlive the call, and the control copies both.
-        send(&tooltip, TTM_ADDTOOLW, &raw const info as isize);
+        // SAFETY: `info` is a valid `TTTOOLINFOW`. It and `text` outlive the call, and the control
+        // copies both.
+        unsafe {
+            tooltip.SendMessage(msg::Wm {
+                msg_id: co::WM::from_raw(TTM_ADDTOOLW),
+                wparam: 0,
+                lparam: &raw const info as isize,
+            });
+        }
     }
     Ok(())
-}
-
-fn send(tooltip: &HWND, message: u32, lparam: isize) {
-    // SAFETY: `add` only passes messages whose parameters match the tooltip documentation.
-    unsafe {
-        tooltip.SendMessage(msg::Wm {
-            msg_id: co::WM::from_raw(message),
-            wparam: 0,
-            lparam,
-        });
-    }
 }
