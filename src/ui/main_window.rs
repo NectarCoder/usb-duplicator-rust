@@ -933,11 +933,17 @@ impl Controls {
     }
 
     /// Returns what the preview shows. Shows an error and returns `None` if it cannot be used.
+    ///
+    /// Drive letters can change after "Apply", for example if a USB drive is replaced, so this checks
+    /// once more that the source is not on a destination drive.
     fn output(&self) -> AnyResult<Option<Output>> {
         let Some(job) = self.applied.borrow().clone() else {
             self.error("Preview Empty", messages::PREVIEW_EMPTY_ERROR)?;
             return Ok(None);
         };
+        if self.reject_same_drive(Some(&job.source), &job.drives)? {
+            return Ok(None);
+        }
         let batch_name = self.batch_name()?;
         if batch_name
             .as_deref()

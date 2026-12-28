@@ -7,6 +7,7 @@ Notable changes to USB Duplicator, newest version first. The format is based on 
 ### Changed
 
 - **Run Instantly** saves every script as a new file in `batch-runs`, such as `2026-12-23_18-05-09.bat`, instead of replacing `latestrun.bat`.
+- Saving or running a script checks once more that the source is not on a destination drive, in case that drive letters changed after **Apply**.
 
 ### Fixed
 

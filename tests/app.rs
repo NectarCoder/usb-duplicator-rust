@@ -11,7 +11,7 @@ use rstest::rstest;
 
 use support::{
     app::{App, Menu},
-    test_drive::{TestDrive, run_script},
+    test_drive::{TestDrive, create_junction, run_script},
 };
 
 const SOURCE: &str = "Select source file/folder";
@@ -22,6 +22,9 @@ const BATCH_NAME: &str = "Output File Name";
 const CLEAR: &str = "Yes, clear USB of all existing data.";
 const SAVE: &str = "Save Output to File...";
 const RUN: &str = "Run Instantly in Command Prompt";
+
+/// Title of the error if the source is on a destination drive.
+const SAME_DRIVE: &str = "Set Destination Drive Error";
 
 /// Starts the application, and enters a source and drives in the "Manual" pane.
 fn start_with(source: &str, letters: &str) -> App {
@@ -156,7 +159,7 @@ fn options_change_the_commands() {
 #[case::no_source("", "e", "Source Path Empty")]
 #[case::invalid_source("Media", "e", "Source Path Invalid")]
 #[case::no_drives("D:\\x", "", "No Destination Drives")]
-#[case::source_drive("D:\\x", "d,e", "Set Destination Drive Error")]
+#[case::source_drive("D:\\x", "d,e", SAME_DRIVE)]
 #[ignore = "opens windows on the screen"]
 fn mistakes_are_explained(#[case] source: &str, #[case] letters: &str, #[case] title: &str) {
     let app = start_with(source, letters);
@@ -170,22 +173,20 @@ fn mistakes_are_explained(#[case] source: &str, #[case] letters: &str, #[case] t
 #[test]
 #[ignore = "opens windows on the screen"]
 fn source_drive_is_rejected_everywhere() {
-    const TITLE: &str = "Set Destination Drive Error";
-
     let app = App::start();
     app.text_box(SOURCE).set_text("e:\\x");
     app.click("E:");
-    app.click_opens("Apply", TITLE).ok();
+    app.click_opens("Apply", SAME_DRIVE).ok();
 
     app.click("List");
     app.visible("ListBox")[0].select_item(4, true); // E
     app.click("Select");
-    app.click_opens("Apply", TITLE).ok();
+    app.click_opens("Apply", SAME_DRIVE).ok();
 
     app.click("Manual");
     app.text_box(LETTERS).set_text("e");
-    app.click_opens("Process", TITLE).ok();
-    app.click_opens("Apply", TITLE).ok();
+    app.click_opens("Process", SAME_DRIVE).ok();
+    app.click_opens("Apply", SAME_DRIVE).ok();
     assert_eq!(app.preview(), "");
     app.close();
 }
@@ -193,27 +194,49 @@ fn source_drive_is_rejected_everywhere() {
 #[test]
 #[ignore = "opens windows on the screen and creates temporary drive letters"]
 fn aliased_source_drive_is_rejected() {
-    const TITLE: &str = "Set Destination Drive Error";
-
     let usb = TestDrive::new();
     let host = usb.path().to_str().unwrap().chars().next().unwrap();
 
     // Local administrative share targeting E:.
     let app = start_with(r"\\localhost\E$\Media", "e");
-    app.click_opens("Apply", TITLE).ok();
+    app.click_opens("Apply", SAME_DRIVE).ok();
     assert_eq!(app.preview(), "");
 
     // SUBST drive as source, its backing drive as destination.
     app.text_box(SOURCE).set_text(&format!("{}:\\", usb.letter));
     app.text_box(LETTERS).set_text(&host.to_string());
-    app.click_opens("Apply", TITLE).ok();
+    app.click_opens("Apply", SAME_DRIVE).ok();
     assert_eq!(app.preview(), "");
 
     // Backing folder as source, its SUBST drive as destination.
     app.text_box(SOURCE).set_text(usb.path().to_str().unwrap());
     app.text_box(LETTERS).set_text(&usb.letter.to_string());
-    app.click_opens("Apply", TITLE).ok();
+    app.click_opens("Apply", SAME_DRIVE).ok();
     assert_eq!(app.preview(), "");
+    app.close();
+}
+
+#[test]
+#[ignore = "opens windows on the screen and creates temporary drive letters"]
+fn source_drive_is_checked_again_before_saving_and_running() {
+    let usb = TestDrive::new();
+    let parent = tempfile::tempdir().unwrap();
+    let media = parent.path().join("media");
+    fs::create_dir(&media).unwrap();
+
+    let app = start_with(media.to_str().unwrap(), &usb.letter.to_string());
+    app.click("Apply");
+    let applied = app.preview();
+    assert_eq!(commands(&app).len(), 1);
+
+    // The same path now leads to the destination drive.
+    fs::remove_dir(&media).unwrap();
+    create_junction(&media, usb.path());
+    for button in [SAVE, RUN] {
+        app.click_opens(button, SAME_DRIVE).ok();
+    }
+    app.assert_nothing_else_is_open();
+    assert_eq!(app.preview(), applied);
     app.close();
 }
 

@@ -7,6 +7,7 @@ use std::{
     process::{Command, Stdio},
 };
 
+use usb_duplicator::files::CREATE_NO_WINDOW;
 use winsafe::{GetLogicalDrives, WString};
 
 /// A temporary folder with its own drive letter.
@@ -94,11 +95,22 @@ fn define_dos_device(flags: u32, letter: char, folder: &Path) -> bool {
     result != 0
 }
 
+/// Creates the folder `link`, which shows the contents of `target`.
+pub fn create_junction(link: &Path, target: &Path) {
+    let status = Command::new("cmd")
+        .args(["/d", "/c", "mklink", "/J"])
+        .args([link, target])
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
+
 /// Runs a generated script and returns what it printed. `RMDIR` is replaced, so that a mistake can
 /// never clear a real drive.
 pub fn run_script(script: &str) -> String {
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
     let dir = tempfile::tempdir().unwrap();
     let script = script
         .replace("RMDIR /S /Q", "ECHO WOULD CLEAR")

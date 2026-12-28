@@ -4,23 +4,20 @@ use std::{
     collections::HashMap,
     fs,
     net::{SocketAddr, ToSocketAddrs},
-    os::windows::process::CommandExt,
     path::Path,
-    process::{Command, Stdio},
 };
 
 use proptest::prelude::*;
 use rstest::rstest;
-use usb_duplicator::{
-    files::CREATE_NO_WINDOW,
-    source::{
-        DriveLookup, Source, SourceError, is_forbidden, parse_host_address,
-        parse_share_registry_path,
-    },
+use usb_duplicator::source::{
+    DriveLookup, Source, SourceError, is_forbidden, parse_host_address, parse_share_registry_path,
 };
 use winsafe::GetComputerName;
 
-use crate::{test_drive::TestDrive, test_file, test_folder};
+use crate::{
+    test_drive::{TestDrive, create_junction},
+    test_file, test_folder,
+};
 
 #[rstest]
 #[case::folder("D:\\My Media", "D:\\My Media", Some('D'))]
@@ -311,21 +308,7 @@ fn subst_and_junction_aliases_conflict_with_destination() {
 
     // NTFS junction pointing into the SUBST drive's backing folder -> conflict.
     let junction = sibling.path().join("link");
-    let status = Command::new("cmd")
-        .args([
-            "/d",
-            "/c",
-            "mklink",
-            "/J",
-            junction.to_str().unwrap(),
-            target.path().to_str().unwrap(),
-        ])
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .unwrap();
-    assert!(status.success());
+    create_junction(&junction, target.path());
     let via_junction = junction.join("song.mp3");
     assert!(
         Source::from_input(via_junction.to_str().unwrap())
