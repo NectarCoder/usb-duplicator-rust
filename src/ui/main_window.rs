@@ -329,7 +329,7 @@ impl MainWindow {
             if let Err(error) = action(&main.0) {
                 tracing::error!(%error, "action failed");
                 // Nothing sensible is left to do if even the message cannot be shown.
-                let _ = main.0.error("An error occured", &format!("ERROR: {error}"));
+                let _ = main.0.error("An error occurred", &format!("ERROR: {error}"));
             }
             Ok(())
         }
@@ -684,7 +684,7 @@ impl ManualPane {
         );
         let accepted = area.text_box(TextBox::Lines, "", (10, 80, 120, 118));
         let input_label = area.label(
-            "Enter the letters of the destination drives, seperated with commas [,]:",
+            "Enter the letters of the destination drives, separated with commas [,]:",
             (10, 5, 368, 15),
         );
         let input = area.text_box(TextBox::Input, "", (10, 25, 364, 21));
@@ -1001,7 +1001,7 @@ impl Controls {
                     format!("\n\nDetails were saved in {}", path.display())
                 });
                 self.error(
-                    "An error occured",
+                    "An error occurred",
                     &format!("{}\n\n{error}{log}", messages::RUN_ERROR),
                 )
             }
