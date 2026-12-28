@@ -210,17 +210,19 @@ fn aliased_drives_are_detected(
     );
 }
 
-#[test]
-fn share_registry_entry_extracts_path() {
-    let raw: Vec<u16> = "CSCFlags=0\0Path=E:\\SharedMedia\0Type=0\0\0"
-        .encode_utf16()
-        .collect();
-    assert_eq!(
-        parse_share_registry_path(&raw).as_deref(),
-        Some(r"E:\SharedMedia")
-    );
-    let missing: Vec<u16> = "CSCFlags=0\0Type=0\0\0".encode_utf16().collect();
-    assert_eq!(parse_share_registry_path(&missing), None);
+#[rstest]
+#[case::usual(
+    "CSCFlags=0\0Path=E:\\SharedMedia\0Type=0\0\0",
+    Some("E:\\SharedMedia")
+)]
+#[case::other_case("PATH=E:\\x\0\0", Some("E:\\x"))]
+#[case::equals_sign_in_path("Path=E:\\a=b\0\0", Some("E:\\a=b"))]
+#[case::other_characters_first("Naüé=1\0Path=E:\\Übung\0\0", Some("E:\\Übung"))]
+#[case::missing("CSCFlags=0\0Type=0\0\0", None)]
+#[case::nothing("", None)]
+fn share_registry_entry_extracts_path(#[case] entries: &str, #[case] path: Option<&str>) {
+    let raw: Vec<u16> = entries.encode_utf16().collect();
+    assert_eq!(parse_share_registry_path(&raw).as_deref(), path);
 }
 
 #[test]

@@ -366,16 +366,11 @@ fn push_segment(segments: &mut Vec<String>, part: &str, min_len: usize) {
 
 /// Extracts the `Path=...` entry from a Windows `LanmanServer\Shares` multi-string.
 pub fn parse_share_registry_path(raw: &[u16]) -> Option<String> {
-    for entry in raw.split(|&c| c == 0) {
-        if entry.is_empty() {
-            continue;
-        }
-        let text = String::from_utf16_lossy(entry);
-        if text.len() >= 5 && text[..5].eq_ignore_ascii_case("path=") {
-            return Some(text[5..].to_owned());
-        }
-    }
-    None
+    raw.split(|&unit| unit == 0).find_map(|entry| {
+        let entry = String::from_utf16_lossy(entry);
+        let (name, value) = entry.split_once('=')?;
+        name.eq_ignore_ascii_case("path").then(|| value.to_owned())
+    })
 }
 
 #[link(name = "kernel32")]
