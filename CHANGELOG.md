@@ -10,6 +10,7 @@ Notable changes to USB Duplicator, newest version first. The format is based on 
 
 ### Fixed
 
+- A destination drive is also rejected if the source is a share on it that is addressed by the computer's own network address, such as `\\192.168.1.20\E$\Media`. Before, clearing the drive could have erased the source.
 - Using **Run Instantly** while an earlier script is still running no longer changes that script. Before, it could skip drives that it had already cleared, and continue with commands of the new script.
 - The application starts on computers without the Microsoft Visual C++ Redistributable, such as a fresh installation of Windows. Before, it could fail with an error that `VCRUNTIME140.dll` was not found.
 - **Run Instantly** now launches Windows' own `cmd.exe` by full path and prevents Command Prompt from running a planted `robocopy` or `cmd` file in the application folder.

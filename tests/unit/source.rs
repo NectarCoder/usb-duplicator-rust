@@ -3,6 +3,7 @@
 use std::{
     collections::HashMap,
     fs,
+    net::{SocketAddr, ToSocketAddrs},
     os::windows::process::CommandExt,
     path::Path,
     process::{Command, Stdio},
@@ -12,7 +13,10 @@ use proptest::prelude::*;
 use rstest::rstest;
 use usb_duplicator::{
     files::CREATE_NO_WINDOW,
-    source::{DriveLookup, Source, SourceError, is_forbidden, parse_share_registry_path},
+    source::{
+        DriveLookup, Source, SourceError, is_forbidden, parse_host_address,
+        parse_share_registry_path,
+    },
 };
 use winsafe::GetComputerName;
 
@@ -234,6 +238,46 @@ fn local_admin_shares_conflict_with_real_windows_lookup() {
     }
     let unknown_share = test_folder(r"\\localhost\usb_duplicator_missing_share_xyz\sub");
     assert!(!unknown_share.conflicts_with_drives(&['E']));
+}
+
+#[rstest]
+#[case::ipv4("192.0.2.1", Some("192.0.2.1:0"))]
+#[case::ipv6("2001-db8--1.ipv6-literal.net", Some("[2001:db8::1]:0"))]
+#[case::ipv6_upper_case("2001-DB8--1.IPV6-LITERAL.NET", Some("[2001:db8::1]:0"))]
+#[case::ipv6_with_adapter("fe80--1s4.ipv6-literal.net", Some("[fe80::1%4]:0"))]
+#[case::ipv6_with_invalid_adapter("fe80--1sx.ipv6-literal.net", None)]
+#[case::name("fileserver", None)]
+#[case::name_with_dashes("0--1", None)]
+fn addresses_in_network_paths(#[case] host: &str, #[case] address: Option<&str>) {
+    let address = address.map(|address| address.parse::<SocketAddr>().unwrap());
+    assert_eq!(parse_host_address(host), address);
+}
+
+#[test]
+fn own_network_addresses_conflict_with_real_windows_lookup() {
+    let pc = GetComputerName().unwrap();
+    let mut addresses = (pc.as_str(), 0).to_socket_addrs().unwrap().peekable();
+    assert!(addresses.peek().is_some());
+    for address in addresses {
+        let host = match address {
+            SocketAddr::V4(address) => address.ip().to_string(),
+            SocketAddr::V6(address) => {
+                let ip = address.ip().to_string().replace(':', "-");
+                format!("{ip}s{}.ipv6-literal.net", address.scope_id())
+            }
+        };
+        let source = test_folder(&format!(r"\\{host}\E$\Media"));
+        assert!(source.conflicts_with_drives(&['E']), "{host}");
+        assert!(!source.conflicts_with_drives(&['Z']), "{host}");
+    }
+}
+
+#[rstest]
+#[case::ipv4("192.0.2.1")]
+#[case::ipv6("2001-db8--1.ipv6-literal.net")]
+fn addresses_of_other_computers_do_not_conflict(#[case] host: &str) {
+    let source = test_folder(&format!(r"\\{host}\E$\Media"));
+    assert!(!source.conflicts_with_drives(&['E']));
 }
 
 #[test]

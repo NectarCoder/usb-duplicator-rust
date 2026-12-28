@@ -1,8 +1,8 @@
 //! The folder or file to copy.
 
 use std::{
-    fs,
-    net::{Ipv4Addr, Ipv6Addr},
+    fs, io,
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV6, UdpSocket},
     path::{Component, Path, Prefix},
     ptr,
 };
@@ -438,18 +438,51 @@ fn network_connection(drive: char) -> Option<String> {
 
 fn is_this_computer(host: &str) -> bool {
     let host = host.trim_end_matches('.');
-    if host.eq_ignore_ascii_case("localhost")
-        || host.eq_ignore_ascii_case("0--1.ipv6-literal.net")
-        || host.parse::<Ipv4Addr>().is_ok_and(|ip| ip.is_loopback())
-        || host.parse::<Ipv6Addr>().is_ok_and(|ip| ip.is_loopback())
-    {
+    if host.eq_ignore_ascii_case("localhost") {
         return true;
+    }
+    if let Some(address) = parse_host_address(host) {
+        // Without a route to the address, it cannot belong to this computer.
+        return address.ip().is_loopback() || is_own_address(address).unwrap_or(false);
     }
     // ComputerNameNetBIOS (0), ComputerNameDnsHostname (1), ComputerNameDnsFullyQualified (3).
     [0, 1, 3].into_iter().any(|kind| {
         computer_name(kind)
             .is_some_and(|name| name.trim_end_matches('.').eq_ignore_ascii_case(host))
     })
+}
+
+/// Reads the IP address in a UNC path. The port is always 0.
+///
+/// UNC paths cannot contain colons, so Windows writes the IPv6 address `fe80::1%4` as
+/// `fe80--1s4.ipv6-literal.net`.
+pub fn parse_host_address(host: &str) -> Option<SocketAddr> {
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        return Some(SocketAddr::new(ip, 0));
+    }
+    let host = host.to_ascii_lowercase();
+    let literal = host.strip_suffix(".ipv6-literal.net")?;
+    let (ip, scope) = match literal.split_once('s') {
+        Some((ip, scope)) => (ip, scope.parse().ok()?),
+        None => (literal, 0),
+    };
+    let ip = ip.replace('-', ":").parse().ok()?;
+    Some(SocketAddrV6::new(ip, 0, 0, scope).into())
+}
+
+/// Tells whether a network adapter of this computer has the address.
+///
+/// Windows reaches its own addresses from the same address, and all others from a different one.
+/// Connecting a UDP socket only chooses the address to send from. It does not send anything.
+fn is_own_address(mut address: SocketAddr) -> io::Result<bool> {
+    let any: IpAddr = match address {
+        SocketAddr::V4(_) => Ipv4Addr::UNSPECIFIED.into(),
+        SocketAddr::V6(_) => Ipv6Addr::UNSPECIFIED.into(),
+    };
+    address.set_port(445); // any port works except 0; this is the one of network shares
+    let socket = UdpSocket::bind((any, 0))?;
+    socket.connect(address)?;
+    Ok(socket.local_addr()?.ip() == address.ip())
 }
 
 fn computer_name(kind: u32) -> Option<String> {
