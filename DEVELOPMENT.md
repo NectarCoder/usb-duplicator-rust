@@ -110,7 +110,7 @@ To run Checks and Security locally, use the commands in [Checks Before Every Com
 | `src\main.rs` | Binary entry point (`#![windows_subsystem = "windows"]`) |
 | `src\lib.rs` | Internal library crate exposing modules for the binary and tests |
 | `src\drives.rs` | Drive letter parsing and safety checks |
-| `src\source.rs` | Source path checks |
+| `src\source` | Source path checks. `aliases.rs` finds out whether the source is on a destination drive under another name, `windows.rs` asks Windows for the names. |
 | `src\script.rs` | Script generation |
 | `src\files.rs` | Saving and running scripts |
 | `src\logging.rs` | Log files |

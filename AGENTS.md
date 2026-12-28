@@ -43,7 +43,7 @@ When working on scripts:
 
 [DEVELOPMENT.md](DEVELOPMENT.md#project-files) lists what each file does. The main split:
 
-- `src/*.rs` contains the logic. Keep it independent of the controls, so that it can be tested without a window.
+- `src/*.rs` and `src/source/` contain the logic. Keep it independent of the controls, so that it can be tested without a window.
 - `src/ui/` contains the windows and controls. `main_window.rs` connects them to the logic.
 
 UI rules that are easy to miss:

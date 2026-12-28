@@ -329,7 +329,9 @@ impl MainWindow {
             if let Err(error) = action(&main.0) {
                 tracing::error!(%error, "action failed");
                 // Nothing sensible is left to do if even the message cannot be shown.
-                let _ = main.0.error("An error occurred", &format!("ERROR: {error}"));
+                let _ = main
+                    .0
+                    .error("An error occurred", &format!("ERROR: {error}"));
             }
             Ok(())
         }
