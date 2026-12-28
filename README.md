@@ -21,7 +21,7 @@ Windows 10 or 11 (64-bit)
 
 Command Prompt windows stay open when the copying is done, so that you can read the results. With parallel duplication, each drive gets its own window in addition to the main one.
 
-**Run Instantly** saves the script as `batch-runs\latestrun.bat` in the folder that contains the application. `%TEMP%\USB Duplicator` is used instead if that folder is write-protected, on a network path, or on one of the destination drives.
+Each time you use **Run Instantly**, it saves the script as a new file in `batch-runs` in the folder that contains the application, named after the local time, such as `2026-12-23_18-05-09.bat`. `%TEMP%\USB Duplicator` is used instead if that folder is write-protected, on a network path, or on one of the destination drives. These files are kept. You can delete them once their windows are closed.
 
 ### Logs
 

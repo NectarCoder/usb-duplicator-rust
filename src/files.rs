@@ -1,20 +1,21 @@
 //! Writing script files and running them in Command Prompt.
 
 use std::{
-    env, fs, io,
+    env,
+    fs::{self, File},
+    io::{self, ErrorKind, Write},
     os::windows::process::CommandExt,
     path::{Component, Path, PathBuf, Prefix},
     process::{self, Command, Stdio},
 };
 
-use winsafe::GetSystemDirectory;
+use winsafe::{GetLocalTime, GetSystemDirectory, SYSTEMTIME};
 
 /// Name of the app's folder in the temporary folder.
 pub const TEMP_DIR: &str = "USB Duplicator";
 
-/// Folder and name of the script used by "Run Instantly in Command Prompt".
+/// Folder for the scripts of "Run Instantly in Command Prompt".
 const RUN_DIR: &str = "batch-runs";
-const RUN_FILE: &str = "latestrun.bat";
 
 /// Hides the console window of a new process, but not the windows that it opens itself.
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -48,7 +49,7 @@ pub fn is_usable(dir: &Path, destinations: &[char]) -> bool {
 /// Creates a file to find out, because permissions and read-only drives are hard to predict.
 fn is_writable(dir: &Path) -> bool {
     let probe = dir.join(format!("usb-duplicator-{}.tmp", process::id()));
-    let created = fs::File::create_new(&probe).is_ok();
+    let created = File::create_new(&probe).is_ok();
     if created {
         // An empty file that stays behind does no harm.
         let _ = fs::remove_file(&probe);
@@ -64,17 +65,18 @@ pub fn export(path: &Path, script: &str) -> io::Result<()> {
 /// Prevents Command Prompt from searching the current folder before `PATH`.
 pub const NO_CURRENT_DIR_IN_PATH: &str = "NoDefaultCurrentDirectoryInExePath";
 
-/// Saves `script` to `batch-runs\latestrun.bat` under `base` and runs it in a new Command Prompt.
+/// Saves `script` to a new file in `batch-runs` under `base` and runs it in a new Command Prompt.
+/// Returns the path of that file.
 ///
 /// The window must never close by itself, so that the results stay readable. It is independent of
 /// this process, so it also stays open when the app is closed.
-pub fn run(base: &Path, script: &str) -> io::Result<()> {
+pub fn run(base: &Path, script: &str) -> io::Result<PathBuf> {
     let dir = base.join(RUN_DIR);
     fs::create_dir_all(&dir)?;
-    export(&dir.join(RUN_FILE), script)?;
+    let name = save_run(&dir, &run_name(&GetLocalTime()), script)?;
     let cmd = system_cmd();
     let launcher = Command::new(&cmd)
-        .raw_arg(launch_arguments(&cmd))
+        .raw_arg(launch_arguments(&cmd, &name))
         .current_dir(base)
         // Keeps Command Prompt from running a planted `robocopy` or `cmd` in `base`.
         .env(NO_CURRENT_DIR_IN_PATH, "1")
@@ -84,10 +86,40 @@ pub fn run(base: &Path, script: &str) -> io::Result<()> {
         .stderr(Stdio::null())
         .status()?;
     if launcher.success() {
-        Ok(())
+        Ok(dir.join(name))
     } else {
         Err(io::Error::other(format!("cmd returned {launcher}")))
     }
+}
+
+/// A name such as `2026-12-23_18-05-09`. Without spaces and special characters, Command Prompt
+/// reads it the same way with and without quotes.
+pub fn run_name(time: &SYSTEMTIME) -> String {
+    format!(
+        "{:04}-{:02}-{:02}_{:02}-{:02}-{:02}",
+        time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond
+    )
+}
+
+/// Saves `script` as `name.bat` in `dir`, or as `name-2.bat` and so on if that already exists.
+/// Returns the file name.
+///
+/// Never replaces a file: Command Prompt reads a script while it runs, so an earlier run that is
+/// not finished would continue in the middle of the new script.
+pub fn save_run(dir: &Path, name: &str, script: &str) -> io::Result<String> {
+    let mut file_name = format!("{name}.bat");
+    let mut number = 1;
+    let mut file = loop {
+        match File::create_new(dir.join(&file_name)) {
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+                number += 1;
+                file_name = format!("{name}-{number}.bat");
+            }
+            result => break result?,
+        }
+    };
+    file.write_all(script.as_bytes())?;
+    Ok(file_name)
 }
 
 /// Full path to Windows' `cmd.exe`, so a file named `cmd.exe` next to the app is never run.
@@ -99,9 +131,9 @@ pub fn system_cmd() -> PathBuf {
 }
 
 /// `/c` ends the hidden launcher. `/k` keeps the visible window open. `/d` skips AutoRun hooks.
-pub fn launch_arguments(cmd: &Path) -> String {
+pub fn launch_arguments(cmd: &Path, file_name: &str) -> String {
     format!(
-        "/d /c start \"Running USB Duplication...\" \"{}\" /d /k \"{RUN_DIR}\\{RUN_FILE}\"",
+        "/d /c start \"Running USB Duplication...\" \"{}\" /d /k \"{RUN_DIR}\\{file_name}\"",
         cmd.display()
     )
 }

@@ -984,16 +984,21 @@ impl Controls {
         }
         let base = files::data_dir(&output.drives);
         tracing::info!(folder = %base.display(), "running script");
-        if let Err(error) = files::run(&base, &output.script) {
-            tracing::error!(?error, "script not started");
-            let log = logging::path().map_or_else(String::new, |path| {
-                format!("\n\nDetails were saved in {}", path.display())
-            });
-            self.error(
-                "An error occured",
-                &format!("{}\n\n{error}{log}", messages::RUN_ERROR),
-            )?;
+        match files::run(&base, &output.script) {
+            Ok(path) => {
+                tracing::info!(path = %path.display(), "script started");
+                Ok(())
+            }
+            Err(error) => {
+                tracing::error!(?error, "script not started");
+                let log = logging::path().map_or_else(String::new, |path| {
+                    format!("\n\nDetails were saved in {}", path.display())
+                });
+                self.error(
+                    "An error occured",
+                    &format!("{}\n\n{error}{log}", messages::RUN_ERROR),
+                )
+            }
         }
-        Ok(())
     }
 }

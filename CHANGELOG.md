@@ -4,8 +4,13 @@ Notable changes to USB Duplicator, newest version first. The format is based on 
 
 ## Unreleased
 
+### Changed
+
+- **Run Instantly** saves every script as a new file in `batch-runs`, such as `2026-12-23_18-05-09.bat`, instead of replacing `latestrun.bat`.
+
 ### Fixed
 
+- Using **Run Instantly** while an earlier script is still running no longer changes that script. Before, it could skip drives that it had already cleared, and continue with commands of the new script.
 - The application starts on computers without the Microsoft Visual C++ Redistributable, such as a fresh installation of Windows. Before, it could fail with an error that `VCRUNTIME140.dll` was not found.
 - **Run Instantly** now launches Windows' own `cmd.exe` by full path and prevents Command Prompt from running a planted `robocopy` or `cmd` file in the application folder.
 - Destination drives that alias the source through local network shares (such as `\\localhost\E$\Media`), `SUBST` drives, mapped network drives, or NTFS junctions are now rejected so the source cannot be erased.
