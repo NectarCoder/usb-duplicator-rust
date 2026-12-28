@@ -64,7 +64,8 @@ impl DriveLookup for WindowsLookup {
         let mut buffer = vec![0_u16; 1024];
         let mut len = u32::try_from(buffer.len()).ok()?;
         // SAFETY: `local` is null-terminated and `buffer` is valid for `len` u16 writes.
-        let status = unsafe { WNetGetConnectionW(local.as_ptr(), buffer.as_mut_ptr(), &mut len) };
+        let status =
+            unsafe { WNetGetConnectionW(local.as_ptr(), buffer.as_mut_ptr(), &raw mut len) };
         if status != NO_ERROR {
             return None;
         }
@@ -94,7 +95,7 @@ impl DriveLookup for WindowsLookup {
         let sub_key = WString::from_str(r"SYSTEM\CurrentControlSet\Services\LanmanServer\Shares");
         let value = WString::from_str(share);
         let mut bytes = 0_u32;
-        // SAFETY: Both strings are null-terminated; null data queries the required byte size.
+        // SAFETY: both strings are null-terminated. Without a buffer, this only returns the size.
         let status = unsafe {
             RegGetValueW(
                 HKEY_LOCAL_MACHINE,
@@ -103,7 +104,7 @@ impl DriveLookup for WindowsLookup {
                 RRF_RT_REG_MULTI_SZ,
                 ptr::null_mut(),
                 ptr::null_mut(),
-                &mut bytes,
+                &raw mut bytes,
             )
         };
         if status != 0 || bytes == 0 {
@@ -119,7 +120,7 @@ impl DriveLookup for WindowsLookup {
                 RRF_RT_REG_MULTI_SZ,
                 ptr::null_mut(),
                 buffer.as_mut_ptr().cast::<u8>(),
-                &mut bytes,
+                &raw mut bytes,
             )
         };
         if status != 0 {
@@ -184,16 +185,17 @@ fn is_own_address(mut address: SocketAddr) -> io::Result<bool> {
     Ok(socket.local_addr()?.ip() == address.ip())
 }
 
+/// Returns one of the names of this computer. `kind` is a `COMPUTER_NAME_FORMAT`.
 fn computer_name(kind: u32) -> Option<String> {
     let mut size = 0_u32;
-    // SAFETY: Passing a null buffer queries the required length including the terminating NUL.
-    unsafe { GetComputerNameExW(kind, ptr::null_mut(), &mut size) };
+    // SAFETY: without a buffer, this only returns the length, including the null character.
+    unsafe { GetComputerNameExW(kind, ptr::null_mut(), &raw mut size) };
     if size == 0 {
         return None;
     }
     let mut buffer = vec![0_u16; size as usize];
     // SAFETY: `buffer` has space for `size` u16 values, as requested by the first call.
-    let ok = unsafe { GetComputerNameExW(kind, buffer.as_mut_ptr(), &mut size) };
+    let ok = unsafe { GetComputerNameExW(kind, buffer.as_mut_ptr(), &raw mut size) };
     if ok == 0 {
         return None;
     }

@@ -57,7 +57,11 @@ fn is_writable(dir: &Path) -> bool {
     created
 }
 
-/// Writes `script` as UTF-8, replacing any existing file.
+/// Writes `script` as UTF-8 without a byte order mark, replacing any existing file.
+///
+/// # Errors
+///
+/// Returns an error if the file cannot be written.
 pub fn export(path: &Path, script: &str) -> io::Result<()> {
     fs::write(path, script)
 }
@@ -70,6 +74,11 @@ pub const NO_CURRENT_DIR_IN_PATH: &str = "NoDefaultCurrentDirectoryInExePath";
 ///
 /// The window must never close by itself, so that the results stay readable. It is independent of
 /// this process, so it also stays open when the app is closed.
+///
+/// # Errors
+///
+/// Returns an error if the script cannot be saved or Command Prompt cannot be started. Problems while
+/// copying are only shown in the window.
 pub fn run(base: &Path, script: &str) -> io::Result<PathBuf> {
     let dir = base.join(RUN_DIR);
     fs::create_dir_all(&dir)?;
@@ -106,6 +115,10 @@ pub fn run_name(time: &SYSTEMTIME) -> String {
 ///
 /// Never replaces a file: Command Prompt reads a script while it runs, so an earlier run that is
 /// not finished would continue in the middle of the new script.
+///
+/// # Errors
+///
+/// Returns an error if the file cannot be created or written.
 pub fn save_run(dir: &Path, name: &str, script: &str) -> io::Result<String> {
     let mut file_name = format!("{name}.bat");
     let mut number = 1;
@@ -130,6 +143,8 @@ pub fn system_cmd() -> PathBuf {
     system_dir.join("cmd.exe")
 }
 
+/// Arguments for the hidden Command Prompt that opens the visible one.
+///
 /// `/c` ends the hidden launcher. `/k` keeps the visible window open. `/d` skips AutoRun hooks.
 pub fn launch_arguments(cmd: &Path, file_name: &str) -> String {
     format!(

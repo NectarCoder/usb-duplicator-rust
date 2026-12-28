@@ -108,10 +108,10 @@ struct Output {
 }
 
 #[derive(Clone)]
-pub struct MainWindow(Rc<Controls>);
+pub(super) struct MainWindow(Rc<Controls>);
 
 impl MainWindow {
-    pub fn new() -> AnyResult<Self> {
+    pub(super) fn new() -> AnyResult<Self> {
         let style = co::WS::CAPTION
             | co::WS::SYSMENU
             | co::WS::MINIMIZEBOX
@@ -260,7 +260,7 @@ impl MainWindow {
     }
 
     /// Shows the window and returns when it is closed.
-    pub fn run(&self) -> AnyResult<()> {
+    pub(super) fn run(&self) -> AnyResult<()> {
         self.0.window.run_main(None)?;
         Ok(())
     }

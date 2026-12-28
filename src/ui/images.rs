@@ -20,6 +20,10 @@ unsafe extern "system" {
 /// Decodes a PNG with an alpha channel and scales it to `size` x `size` pixels.
 ///
 /// With `on_white`, transparent areas become white. Otherwise the bitmap keeps its transparency.
+///
+/// # Errors
+///
+/// Returns an error if the PNG is not an 8-bit RGBA image, or if Windows cannot create the bitmap.
 pub fn load(png: &[u8], size: i32, on_white: bool) -> AnyResult<DeleteObjectGuard<HBITMAP>> {
     let mut reader = png::Decoder::new(Cursor::new(png)).read_info()?;
     let mut rgba = vec![0; reader.output_buffer_size().ok_or("image is too large")?];

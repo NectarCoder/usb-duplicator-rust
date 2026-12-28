@@ -3,6 +3,11 @@
 //! They only run on request, because windows appear on the screen:
 //! `cargo test --test app -- --ignored`. Scripts are only executed on temporary drive letters.
 
+#![allow(
+    unreachable_pub,
+    reason = "helpers are shared between two test programs"
+)]
+
 mod support;
 
 use std::fs;

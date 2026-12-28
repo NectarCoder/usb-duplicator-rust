@@ -30,11 +30,20 @@ pub struct Source {
 
 impl Source {
     /// Checks what the user entered and looks up whether it is a file.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if nothing was entered, or if it is not a full path that Windows allows. A path
+    /// that does not exist is not an error, because the script checks that when it runs.
     pub fn from_input(input: &str) -> Result<Self, SourceError> {
         Self::new(input, Path::is_file)
     }
 
     /// Checks what the user entered, using `is_file` to tell files from folders.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`Self::from_input`].
     pub fn new(input: &str, is_file: impl Fn(&Path) -> bool) -> Result<Self, SourceError> {
         // "Copy as path" in Explorer puts quotes around the path.
         let input = input.trim();
@@ -68,14 +77,17 @@ impl Source {
         })
     }
 
+    /// The folder to copy, or the one that contains the file.
     pub fn folder(&self) -> &str {
         &self.folder
     }
 
+    /// The name of the file, or `None` if the whole folder is copied.
     pub fn file(&self) -> Option<&str> {
         self.file.as_deref()
     }
 
+    /// The upper-case drive letter, or `None` for a network path.
     pub const fn drive(&self) -> Option<char> {
         self.drive
     }

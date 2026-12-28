@@ -26,7 +26,7 @@ struct ToolInfo {
 }
 
 /// Shows a tooltip when the mouse rests on a control of `owner`.
-pub fn add(owner: &HWND, tips: &[(&HWND, &str)]) -> SysResult<()> {
+pub(super) fn add(owner: &HWND, tips: &[(&HWND, &str)]) -> SysResult<()> {
     // SAFETY: a plain tooltip window without creation data. Windows destroys it with its owner.
     let tooltip = unsafe {
         HWND::CreateWindowEx(

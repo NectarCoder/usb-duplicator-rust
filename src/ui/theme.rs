@@ -8,17 +8,17 @@ use winsafe::{
 use super::scale;
 
 /// Icon resource IDs, assigned in `build.rs`.
-pub const APP_ICON_ID: u16 = 1;
-pub const INFO_ICON_ID: u16 = 2;
+pub(super) const APP_ICON_ID: u16 = 1;
+pub(super) const INFO_ICON_ID: u16 = 2;
 
-pub const RED: COLORREF = COLORREF::from_rgb(255, 0, 0);
-pub const GREEN: COLORREF = COLORREF::from_rgb(0, 255, 0);
-pub const BLUE: COLORREF = COLORREF::from_rgb(0, 0, 255);
-pub const BLACK: COLORREF = COLORREF::from_rgb(0, 0, 0);
-pub const WHITE: COLORREF = COLORREF::from_rgb(255, 255, 255);
+pub(super) const RED: COLORREF = COLORREF::from_rgb(255, 0, 0);
+pub(super) const GREEN: COLORREF = COLORREF::from_rgb(0, 255, 0);
+pub(super) const BLUE: COLORREF = COLORREF::from_rgb(0, 0, 255);
+pub(super) const BLACK: COLORREF = COLORREF::from_rgb(0, 0, 0);
+pub(super) const WHITE: COLORREF = COLORREF::from_rgb(255, 255, 255);
 
 /// Creates a font. The size is in points.
-pub fn font(face: &str, points: i32, weight: co::FW) -> SysResult<DeleteObjectGuard<HFONT>> {
+pub(super) fn font(face: &str, points: i32, weight: co::FW) -> SysResult<DeleteObjectGuard<HFONT>> {
     HFONT::CreateFont(
         SIZE::with(0, -(points * scale::dpi() / 72)),
         0,
@@ -37,14 +37,14 @@ pub fn font(face: &str, points: i32, weight: co::FW) -> SysResult<DeleteObjectGu
 }
 
 /// Font for ordinary controls if the default one is too large, see [`scale`].
-pub fn reduced_font() -> SysResult<Option<DeleteObjectGuard<HFONT>>> {
+pub(super) fn reduced_font() -> SysResult<Option<DeleteObjectGuard<HFONT>>> {
     scale::is_reduced()
         .then(|| font("Segoe UI", 9, co::FW::NORMAL))
         .transpose()
 }
 
 /// Applies `font` to all controls in `window`. It must live at least as long as the window.
-pub fn set_all_fonts(window: &HWND, font: &HFONT) {
+pub(super) fn set_all_fonts(window: &HWND, font: &HFONT) {
     window.EnumChildWindows(|control| {
         set_font(&control, font);
         true
@@ -52,7 +52,7 @@ pub fn set_all_fonts(window: &HWND, font: &HFONT) {
 }
 
 /// Applies `font`, which must live at least as long as the control.
-pub fn set_font(control: &HWND, font: &HFONT) {
+pub(super) fn set_font(control: &HWND, font: &HFONT) {
     // SAFETY: the callers keep the font alive for the lifetime of the window.
     unsafe {
         control.SendMessage(msg::WmSetFont {
@@ -63,7 +63,7 @@ pub fn set_font(control: &HWND, font: &HFONT) {
 }
 
 /// Sets the text and background colours of a control that is about to be painted.
-pub fn paint_with(hdc: &HDC, text: COLORREF, background: COLORREF) -> SysResult<HBRUSH> {
+pub(super) fn paint_with(hdc: &HDC, text: COLORREF, background: COLORREF) -> SysResult<HBRUSH> {
     hdc.SetTextColor(text)?;
     hdc.SetBkColor(background)?;
     HBRUSH::GetStockObject(if background == BLACK {
@@ -74,7 +74,7 @@ pub fn paint_with(hdc: &HDC, text: COLORREF, background: COLORREF) -> SysResult<
 }
 
 /// Resizes a window so that its contents have the size `client`, and centres it on `area`.
-pub fn place_centered(window: &HWND, client: (i32, i32), area: RECT) -> SysResult<()> {
+pub(super) fn place_centered(window: &HWND, client: (i32, i32), area: RECT) -> SysResult<()> {
     let outer = window.GetWindowRect()?;
     let inner = window.GetClientRect()?;
     let (width, height) = scale::size(client.0, client.1);

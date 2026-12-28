@@ -17,6 +17,7 @@ use winsafe::{GetLocalTime, SYSTEMTIME};
 
 use crate::files;
 
+/// Name of the folder for the log files.
 pub const LOG_DIR: &str = "logs";
 
 /// How many log files to keep, including the current one.
@@ -24,7 +25,12 @@ pub const MAX_LOGS: usize = 150;
 
 static LOG_FILE: OnceLock<PathBuf> = OnceLock::new();
 
-/// Starts logging to a new file. The app also works without a log, so the error can be ignored.
+/// Starts logging to a new file.
+///
+/// # Errors
+///
+/// Returns an error if the file cannot be created or logging was already started. The app also works
+/// without a log, so the error can be ignored.
 pub fn start() -> io::Result<()> {
     let dir = files::data_dir(&[]).join(LOG_DIR);
     let (path, file) = create_log(&dir, &file_name(&GetLocalTime()))?;
@@ -97,15 +103,24 @@ pub fn is_log_name(name: &str) -> bool {
         })
 }
 
+/// Creates the log file `name` in `dir`, and returns its path and the open file.
+///
+/// # Errors
+///
+/// Returns an error if the folder or the file cannot be created.
 pub fn create_log(dir: &Path, name: &str) -> io::Result<(PathBuf, File)> {
     fs::create_dir_all(dir)?;
     let path = dir.join(name);
-    // Appends, in case that the app is started twice in the same second.
+    // Appends, in case the app is started twice in the same second.
     let file = OpenOptions::new().create(true).append(true).open(&path)?;
     Ok((path, file))
 }
 
-/// Keeps the newest logs. Files that are not logs of this app are left alone.
+/// Deletes all but the newest [`MAX_LOGS`] logs. Files that are not logs of this app are left alone.
+///
+/// # Errors
+///
+/// Returns an error if the folder cannot be read or a file cannot be deleted.
 pub fn delete_old_logs(dir: &Path) -> io::Result<()> {
     let mut names = Vec::new();
     for entry in fs::read_dir(dir)? {

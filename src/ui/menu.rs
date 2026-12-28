@@ -6,17 +6,17 @@ use winsafe::{
 
 use super::images;
 
-pub const EXIT: u16 = 101;
-pub const WIKI: u16 = 102;
-pub const ABOUT: u16 = 103;
+pub(super) const EXIT: u16 = 101;
+pub(super) const WIKI: u16 = 102;
+pub(super) const ABOUT: u16 = 103;
 
 /// The menu and its icons, which must live as long as the window.
-pub struct MenuBar {
+pub(super) struct MenuBar {
     pub menu: HMENU,
     pub icons: Vec<DeleteObjectGuard<HBITMAP>>,
 }
 
-pub fn create() -> AnyResult<MenuBar> {
+pub(super) fn create() -> AnyResult<MenuBar> {
     let file = HMENU::CreatePopupMenu()?;
     file.append_item(&[MenuItem::Entry {
         cmd_id: EXIT,

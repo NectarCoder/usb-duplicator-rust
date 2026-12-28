@@ -5,21 +5,21 @@ use winsafe::{co, gui, prelude::*};
 use super::scale;
 
 /// Left, top, width and height in pixels at 100% scaling.
-pub type Bounds = (i32, i32, i32, i32);
+pub(super) type Bounds = (i32, i32, i32, i32);
 
 /// Creates controls on `parent`, with positions relative to `origin`.
 ///
 /// Group boxes are not parents of their controls, because they would swallow the notifications.
 /// Instead, `origin` is the position of the group box, and the group box is created last so that
 /// it lies behind its controls.
-pub struct Layout<'a, P> {
+pub(super) struct Layout<'a, P> {
     parent: &'a P,
     origin: (i32, i32),
 }
 
 /// Appearance of a text box.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum TextBox {
+pub(super) enum TextBox {
     /// One line with a border, editable.
     Input,
     /// One line that looks like a label.
@@ -37,7 +37,7 @@ pub enum TextBox {
 }
 
 impl<'a, P: GuiParent + 'static> Layout<'a, P> {
-    pub const fn new(parent: &'a P, origin: (i32, i32)) -> Self {
+    pub(super) const fn new(parent: &'a P, origin: (i32, i32)) -> Self {
         Self { parent, origin }
     }
 
@@ -52,7 +52,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
     }
 
     /// Creates a panel for other controls.
-    pub fn panel(&self, bounds: Bounds, border: bool, visible: bool) -> gui::WindowControl {
+    pub(super) fn panel(&self, bounds: Bounds, border: bool, visible: bool) -> gui::WindowControl {
         let mut style = co::WS::CHILD | co::WS::CLIPSIBLINGS;
         if visible {
             style |= co::WS::VISIBLE;
@@ -74,11 +74,11 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
     }
 
     /// Creates a label that never wraps.
-    pub fn label(&self, text: &str, bounds: Bounds) -> gui::Label {
+    pub(super) fn label(&self, text: &str, bounds: Bounds) -> gui::Label {
         self.styled_label(text, bounds, co::SS::LEFTNOWORDWRAP)
     }
 
-    pub fn styled_label(&self, text: &str, bounds: Bounds, style: co::SS) -> gui::Label {
+    pub(super) fn styled_label(&self, text: &str, bounds: Bounds, style: co::SS) -> gui::Label {
         gui::Label::new(
             self.parent,
             gui::LabelOpts {
@@ -91,7 +91,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
         )
     }
 
-    pub fn text_box(&self, kind: TextBox, text: &str, bounds: Bounds) -> gui::Edit {
+    pub(super) fn text_box(&self, kind: TextBox, text: &str, bounds: Bounds) -> gui::Edit {
         let read_only_lines = co::ES::MULTILINE | co::ES::READONLY;
         let control_style = match kind {
             TextBox::Input => co::ES::AUTOHSCROLL,
@@ -146,12 +146,12 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
         edit
     }
 
-    pub fn button(&self, text: &str, bounds: Bounds) -> gui::Button {
+    pub(super) fn button(&self, text: &str, bounds: Bounds) -> gui::Button {
         self.button_with_id(text, bounds, 0)
     }
 
     /// Creates a button with a fixed control ID, or an automatic one if `ctrl_id` is 0.
-    pub fn button_with_id(&self, text: &str, bounds: Bounds, ctrl_id: u16) -> gui::Button {
+    pub(super) fn button_with_id(&self, text: &str, bounds: Bounds, ctrl_id: u16) -> gui::Button {
         let (width, height) = scale::size(bounds.2, bounds.3);
         gui::Button::new(
             self.parent,
@@ -166,7 +166,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
         )
     }
 
-    pub fn check_box(&self, text: &str, bounds: Bounds, checked: bool) -> gui::CheckBox {
+    pub(super) fn check_box(&self, text: &str, bounds: Bounds, checked: bool) -> gui::CheckBox {
         gui::CheckBox::new(
             self.parent,
             gui::CheckBoxOpts {
@@ -185,7 +185,11 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
     }
 
     /// Creates mutually exclusive radio buttons.
-    pub fn radio_group(&self, buttons: &[(&str, Bounds)], selected: usize) -> gui::RadioGroup {
+    pub(super) fn radio_group(
+        &self,
+        buttons: &[(&str, Bounds)],
+        selected: usize,
+    ) -> gui::RadioGroup {
         let options: Vec<_> = buttons
             .iter()
             .enumerate()
@@ -202,7 +206,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
     }
 
     /// Creates a drop-down list with the first item selected. The height follows the font.
-    pub fn combo_box(&self, items: &[&str], bounds: Bounds) -> gui::ComboBox {
+    pub(super) fn combo_box(&self, items: &[&str], bounds: Bounds) -> gui::ComboBox {
         gui::ComboBox::new(
             self.parent,
             gui::ComboBoxOpts {
@@ -216,7 +220,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
     }
 
     /// Creates a list that supports Ctrl and Shift for selecting several items.
-    pub fn list_box(&self, items: &[&str], bounds: Bounds) -> gui::ListBox {
+    pub(super) fn list_box(&self, items: &[&str], bounds: Bounds) -> gui::ListBox {
         gui::ListBox::new(
             self.parent,
             gui::ListBoxOpts {
@@ -236,7 +240,7 @@ impl<'a, P: GuiParent + 'static> Layout<'a, P> {
     }
 
     /// Creates a group box. Call this after creating the controls inside it.
-    pub fn group_box(&self, title: &str, bounds: Bounds) -> gui::Button {
+    pub(super) fn group_box(&self, title: &str, bounds: Bounds) -> gui::Button {
         let (width, height) = scale::size(bounds.2, bounds.3);
         gui::Button::new(
             self.parent,

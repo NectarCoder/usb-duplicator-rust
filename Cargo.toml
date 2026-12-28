@@ -29,11 +29,14 @@ OriginalFilename = "usb-duplicator.exe"
 [lints.rust]
 unsafe_op_in_unsafe_fn = "warn"
 unused_must_use = "deny"
+unreachable_pub = "warn"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 undocumented_unsafe_blocks = "warn"
 allow_attributes_without_reason = "warn"
+borrow_as_ptr = "warn"
+missing_errors_doc = "warn"
 
 [profile.release]
 lto = true

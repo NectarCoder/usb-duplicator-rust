@@ -30,8 +30,11 @@ pub struct Options {
 /// Everything that a script does, apart from the batch number.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Job {
+    /// What to copy.
     pub source: Source,
+    /// Upper-case letters of the destination drives, in the order in which they are used.
     pub drives: Vec<char>,
+    /// How to copy.
     pub options: Options,
 }
 
@@ -60,6 +63,9 @@ impl Job {
     }
 
     /// Generates the script. `batch_name` is the name of the batch number file, if one is wanted.
+    ///
+    /// The name must be one that [`Self::accepts_batch_name`] accepts before the script is saved or
+    /// run. The preview also shows scripts with other names, while the user is still typing.
     pub fn script(&self, batch_name: Option<&str>) -> String {
         let mut lines = self.header();
         if let Some(name) = batch_name {
@@ -140,6 +146,8 @@ impl Job {
         folder
     }
 
+    /// Copies the source, and the batch number file if a single file is copied. A folder already
+    /// contains the batch number file.
     fn copy_command(&self, drive: char, batch_name: Option<&str>) -> String {
         let prefix = if self.options.parallel {
             PARALLEL_PREFIX
@@ -155,11 +163,10 @@ impl Job {
             (self.folder_argument(), self.source.file().map(escape))
         };
         let what = match file {
-            Some(file) => [Some(file), batch_name.map(escape)]
-                .into_iter()
-                .flatten()
-                .map(|name| format!(" \"{name}\""))
-                .collect(),
+            Some(file) => {
+                let batch_file = batch_name.map(|name| format!(" \"{}\"", escape(name)));
+                format!(" \"{file}\"{}", batch_file.unwrap_or_default())
+            }
             // /MIR also deletes files that are not in the source. /E only adds and overwrites.
             None if self.options.clear.is_some() => " /MIR".to_owned(),
             None => " /E".to_owned(),

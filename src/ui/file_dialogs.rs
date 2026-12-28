@@ -8,7 +8,7 @@ use winsafe::{
 const START_FOLDER: &str = "C:\\";
 
 /// Asks for a source folder. Returns `None` if the user cancels.
-pub fn pick_folder(owner: &HWND) -> AnyResult<Option<String>> {
+pub(super) fn pick_folder(owner: &HWND) -> AnyResult<Option<String>> {
     let dialog = open_dialog()?;
     dialog.SetTitle("Get Folder Path")?;
     dialog.SetOptions(dialog.GetOptions()? | common_options() | co::FOS::PICKFOLDERS)?;
@@ -16,7 +16,7 @@ pub fn pick_folder(owner: &HWND) -> AnyResult<Option<String>> {
 }
 
 /// Asks for a source file. Returns `None` if the user cancels.
-pub fn pick_file(owner: &HWND) -> AnyResult<Option<String>> {
+pub(super) fn pick_file(owner: &HWND) -> AnyResult<Option<String>> {
     let dialog = open_dialog()?;
     dialog.SetTitle("Get File Path")?;
     dialog.SetOptions((dialog.GetOptions()? | common_options()) & !co::FOS::FILEMUSTEXIST)?;
@@ -25,7 +25,7 @@ pub fn pick_file(owner: &HWND) -> AnyResult<Option<String>> {
 }
 
 /// Asks where to save the script. Returns `None` if the user cancels.
-pub fn pick_save_path(owner: &HWND) -> AnyResult<Option<String>> {
+pub(super) fn pick_save_path(owner: &HWND) -> AnyResult<Option<String>> {
     let dialog: IFileSaveDialog = CoCreateInstance(
         &co::CLSID::FileSaveDialog,
         None::<&IUnknown>,

@@ -15,7 +15,7 @@ const WIKI_TEXT: &str = "The wiki is currently under development, it will be ava
 
 const ABOUT_TEXT: &str = "System Requirements:\r\nOperating System:            Windows 10 or later (64-bit only)\r\n\r\nAbout:\r\nThe purpose of this application is to easily create batch scripts that copy data to many USB devices for distribution. In general, it is tedious to go in each time and edit a batch script to change the path and destination drives without any error checking. All of the formatting, error checking, and safety measures are taken care of - the user simply has to provide details in an easy to use GUI. No learning curve needed.\r\n\r\n\r\nRefer to the README.md for information.";
 
-pub fn show_wiki(parent: &gui::WindowMain) -> AnyResult<()> {
+pub(super) fn show_wiki(parent: &gui::WindowMain) -> AnyResult<()> {
     let window = window("Coming Soon", gui::Icon::None);
     let layout = Layout::new(&window, (0, 0));
     ok_button(&window, &layout, (180, 312, 75, 25));
@@ -24,7 +24,7 @@ pub fn show_wiki(parent: &gui::WindowMain) -> AnyResult<()> {
     show(&window, parent, || Ok(()))
 }
 
-pub fn show_about(parent: &gui::WindowMain) -> AnyResult<()> {
+pub(super) fn show_about(parent: &gui::WindowMain) -> AnyResult<()> {
     let window = window("About", gui::Icon::Id(theme::INFO_ICON_ID));
     let layout = Layout::new(&window, (0, 0));
     ok_button(&window, &layout, (180, 305, 75, 25));

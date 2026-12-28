@@ -15,6 +15,10 @@ mod tooltips;
 use winsafe::{AnyResult, CoInitializeEx, co};
 
 /// Shows the main window and returns when it is closed.
+///
+/// # Errors
+///
+/// Returns an error if the window cannot be created. Errors of later actions are shown to the user.
 pub fn run() -> AnyResult<()> {
     // The file dialogs are COM objects.
     let _com = CoInitializeEx(co::COINIT::APARTMENTTHREADED | co::COINIT::DISABLE_OLE1DDE)?;
